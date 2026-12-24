@@ -1,10 +1,25 @@
+import { isIPv6 } from "node:net";
+
+/** En IPv6 cada casa recibe un bloque entero de direcciones (/64) y puede cambiar de una a otra: cuenta el bloque. */
+function network(ip: string): string {
+  const address = ip.replace(/%.*$/, "");
+  if (!isIPv6(address)) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)?.[1];
+  if (mapped) return mapped;
+  // URL escribe siempre igual una misma dirección.
+  const [start = [], end] = new URL(`http://[${address}]`).hostname.slice(1, -1).split("::").map((part) => part.split(":").filter(Boolean));
+  const groups = end ? [...start, ...Array<string>(8 - start.length - end.length).fill("0"), ...end] : start;
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
 /**
  * La dirección de quien entra. Cada proxy añade al final de X-Forwarded-For la de quien le habló, y lo anterior lo pudo
  * escribir cualquiera: se cuenta desde el final. PROXY_HOPS dice cuántos proxies hay delante de la app.
  */
 export function clientIp(headers: Headers, env: NodeJS.ProcessEnv = process.env): string {
   const chain = (headers.get("x-forwarded-for") ?? "").split(",").map((ip) => ip.trim()).filter(Boolean);
-  return chain.at(-Math.min(Number(env.PROXY_HOPS) || 1, chain.length)) ?? "local";
+  const ip = chain.at(-Math.min(Number(env.PROXY_HOPS) || 1, chain.length));
+  return ip ? network(ip) : "local";
 }
 
 const buckets = new Map<string, { count: number; resetAt: number }>();

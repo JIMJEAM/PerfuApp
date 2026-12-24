@@ -97,6 +97,13 @@ describe("límite de intentos", () => {
     expect(from("1.1.1.1, 9.9.9.9, 5.5.5.5", "2")).toBe("9.9.9.9");
     expect(from("9.9.9.9", "2")).toBe("9.9.9.9");
     expect(from(null)).toBe("local");
+    // Todas las direcciones de una misma red IPv6 son la misma conexión.
+    expect(from("2001:db8:1:2:aaaa::1")).toBe("2001:db8:1:2::/64");
+    expect(from("2001:0DB8:0001:0002:ffff:1:2:3")).toBe("2001:db8:1:2::/64");
+    expect(from("2001:db8:1:3::1")).not.toBe(from("2001:db8:1:2::1"));
+    expect(from("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(from("::ffff:9.9.9.9")).toBe("9.9.9.9");
+    expect(from("no es una dirección")).toBe("no es una dirección");
     const tries = [1, 2, 3].map(() => allow("prueba", 2, 1000, 5000));
     expect(tries).toEqual([true, true, false]);
     expect(allow("otra", 2, 1000, 5000)).toBe(true);

@@ -4,7 +4,10 @@ import { UnreadableImageError, type VisionProvider } from "@/server/vision/types
 
 const fail = (status: number, code: string, error: string) => Response.json({ code, error }, { status });
 
-/** Fotos al día por conexión que pueden salir a un servicio de pago: así nadie agota solo el tope de todos. */
+/**
+ * Fotos al día por conexión que pueden salir a un servicio de pago: así nadie agota solo el tope de todos. Se olvida si la
+ * app se apaga; el tope de todos, que es el que protege el gasto, está en la base.
+ */
 const PAID_PER_DAY = 40;
 const DAY = 24 * 60 * 60_000;
 
