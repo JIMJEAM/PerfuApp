@@ -1,0 +1,8 @@
+node_modules
+.next
+var
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.omc

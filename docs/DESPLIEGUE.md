@@ -1,0 +1,45 @@
+# Publicar en Hostinger desde GitHub
+
+Cada `git push` a la rama `main` publica una versión nueva. Si la compilación falla, sigue en línea la anterior. Hace falta un plan con aplicaciones de Node.js (Business o Cloud).
+
+## La primera vez
+
+1. En hPanel entra en **Websites → Add Website** y elige subir tu propio código («Push your code, we host it»).
+2. **Connect with GitHub**, autoriza el acceso y elige el repositorio `PerfuApp`, rama `main`. Sirve aunque el repositorio sea privado.
+3. Versión de Node: **24**. Lo demás lo detecta solo (Next.js).
+4. En **Environment variables** pon:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `SITE_URL` | La dirección del sitio, con `https://` |
+   | `OPENROUTER_API_KEY` | Tu clave de [OpenRouter](https://openrouter.ai/settings/keys) |
+
+   `YOUTUBE_API_KEY` y `SERPAPI_KEY` son opcionales; el [README](../README.md) dice para qué sirven.
+5. **Deploy**.
+
+La clave se escribe solo ahí. No la pongas en ningún archivo del proyecto: lo que se sube a GitHub queda en su historial. Al crearla en OpenRouter, ponle un límite de gasto («Credit limit»).
+
+Desactiva las vistas previas de *pull requests* si no las usas: cada una es otra copia de la app.
+
+## Dónde quedan los datos
+
+Hostinger estrena una carpeta en cada despliegue y borra las viejas. Por eso la base de datos va aparte, en `~/domains/tu-dominio/perfuapp-datos/`, con el modelo de fotos (24 MB, se descarga solo la primera vez que arranca). Ahí están las cuentas, reseñas, votos y videos: **es la carpeta que hay que copiar para tener un respaldo**. Descárgala desde el administrador de archivos con la app detenida o copia los tres archivos `perfuapp.db*` juntos.
+
+Al arrancar una versión nueva, la app pasa a la base los cambios de `data/` sin tocar lo que escribieron las personas.
+
+## Si algo falla
+
+- **El sitio no abre.** Mira los registros de la aplicación en hPanel. Al encenderse bien escribe «Catálogo listo: 1641 perfumes».
+- **La búsqueda por foto falla o el proceso se queda sin memoria.** El modelo local usa el procesador y unos 400 MB de memoria del plan. Con `VISION_PROVIDER=openrouter` se apaga y todas las fotos van a OpenRouter.
+- **OpenRouter no responde.** El registro dice por qué: 401, la clave no vale; 402, no hay saldo; «límite de 200 fotos al día», súbelo con `OPENROUTER_DAILY_LIMIT`.
+- **Los canales de YouTube no se actualizan.** Hostinger apaga la app cuando nadie entra. Al despertar revisa lo pendiente.
+
+## Comprobaciones
+
+En cada `push`, GitHub ejecuta en Linux los tipos, las pruebas y la compilación, y enciende el resultado en una carpeta aislada (`.github/workflows/comprobar.yml`). Hostinger no espera a que termine: si quieres revisar antes de publicar, trabaja en otra rama y únela a `main` cuando esté en verde.
+
+Lo mismo en tu computadora:
+
+```powershell
+$env:NEXT_OUTPUT = "standalone"; npm run build; npm run probar:despliegue; Remove-Item Env:NEXT_OUTPUT
+```

@@ -1,0 +1,44 @@
+{
+  "name": "perfuapp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --dir tests",
+    "probar:despliegue": "node scripts/check-deploy.ts",
+    "prevideos:canales": "npm run db:seed",
+    "videos:canales": "node --env-file-if-exists=.env.local scripts/scan-channels.ts",
+    "prevideos:importar": "npm run db:seed",
+    "videos:importar": "node --env-file-if-exists=.env.local scripts/import-videos.ts",
+    "perfumes:marcas": "node scripts/import-brands.ts",
+    "perfumes:fotos": "node scripts/import-photos.ts",
+    "prefotos:preparar": "npm run db:seed",
+    "fotos:preparar": "node --env-file-if-exists=.env.local scripts/prepare-photos.ts",
+    "db:seed": "node --env-file-if-exists=.env.local scripts/seed.ts",
+    "db:reset": "node --env-file-if-exists=.env.local scripts/seed.ts --reset"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "next": "^16.5.3",
+    "onnxruntime-node": "^1.31.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "tesseract.js": "^7.0.0",
+    "typescript": "^7.1.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,168 @@
+"use client";
+
+import Link from "next/link";
+import { startTransition, useActionState, useState } from "react";
+import { collect, enter, type FormState, review, suggestVideo, voteDupe } from "../app/actions.ts";
+import type { CollectionStatus, RatingKey, Ratings } from "../server/community.ts";
+import { parseVideoUrl } from "../server/videos/links.ts";
+
+const EMPTY: FormState = {};
+
+function Result({ state }: { state: FormState }) {
+  return (
+    <p className={state.error ? "form-error" : "form-ok"} role="status">
+      {state.error ?? state.ok ?? ""}
+    </p>
+  );
+}
+
+export function LoginPrompt({ next, action }: { next: string; action: string }) {
+  return (
+    <p className="login-prompt">
+      <Link href={`/entrar?volver=${encodeURIComponent(next)}`}>Entra a tu cuenta</Link> para {action}.
+    </p>
+  );
+}
+
+export function EnterForm({ next }: { next: string }) {
+  const [state, action, pending] = useActionState(enter, EMPTY);
+  const [creating, setCreating] = useState(false);
+  // React vacía el formulario tras cada envío; así el usuario no se pierde al fallar la contraseña.
+  const [username, setUsername] = useState("");
+  return (
+    <form action={action} className="stack narrow">
+      <h1>{creating ? "Crear cuenta" : "Entrar"}</h1>
+      <input type="hidden" name="volver" value={next} />
+      <input type="hidden" name="mode" value={creating ? "crear" : "entrar"} />
+      <label className="field">
+        <span className="field-label">Usuario</span>
+        <input
+          name="username" autoComplete="username" required minLength={3} maxLength={24}
+          value={username} onChange={(e) => setUsername(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        <span className="field-label">Contraseña</span>
+        <input
+          name="password" type="password" required minLength={8}
+          autoComplete={creating ? "new-password" : "current-password"}
+        />
+        {creating && <span className="muted">Al menos 8 caracteres.</span>}
+      </label>
+      <button className="primary" disabled={pending}>{creating ? "Crear cuenta" : "Entrar"}</button>
+      <Result state={state} />
+      <button type="button" className="link" onClick={() => setCreating(!creating)}>
+        {creating ? "Ya tengo cuenta" : "Crear una cuenta nueva"}
+      </button>
+    </form>
+  );
+}
+
+const STATUS: [CollectionStatus, string][] = [["tengo", "Lo tengo"], ["quiero", "Lo quiero"], ["probe", "Lo probé"]];
+
+export function CollectionButtons({ slug, current }: { slug: string; current: CollectionStatus | null }) {
+  const [state, action, pending] = useActionState(collect.bind(null, slug), EMPTY);
+  return (
+    <form action={action}>
+      <div className="segmented" role="group" aria-label="Mi colección">
+        {STATUS.map(([value, label]) => (
+          <button
+            key={value} name="status" disabled={pending} aria-pressed={current === value}
+            value={current === value ? "quitar" : value}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <Result state={state} />
+    </form>
+  );
+}
+
+const QUESTIONS: [RatingKey, string, string, string][] = [
+  ["scent", "Aroma", "no me gusta", "me encanta"],
+  ["longevity", "Duración", "se va pronto", "todo el día"],
+  ["sillage", "Estela", "pegado a la piel", "llena el cuarto"],
+  ["value", "Relación calidad-precio", "caro", "una ganga"],
+];
+
+export function ReviewForm({ slug, mine }: { slug: string; mine: (Ratings & { body: string }) | null }) {
+  const [state, action, pending] = useActionState(review.bind(null, slug), EMPTY);
+  return (
+    <form
+      action={action}
+      className="stack"
+      // Enviarlo así evita que React vacíe el formulario: si algo falla, la reseña escrita sigue ahí.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+    >
+      {QUESTIONS.map(([key, label, low, high]) => (
+        <label key={key} className="rate">
+          <span className="field-label">{label}</span>
+          <input type="range" name={key} min={1} max={10} defaultValue={mine?.[key] ?? 5} />
+          <span className="rate-ends"><span>{low}</span><span>{high}</span></span>
+        </label>
+      ))}
+      <label className="field">
+        <span className="field-label">Tu experiencia (opcional)</span>
+        <textarea name="body" rows={4} maxLength={2000} defaultValue={mine?.body} />
+      </label>
+      <button className="primary" disabled={pending}>{mine ? "Actualizar reseña" : "Publicar reseña"}</button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function SuggestVideoForm({ slug }: { slug: string }) {
+  const [url, setUrl] = useState("");
+  const [title, setTitle] = useState("");
+  const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
+    const next = await suggestVideo(slug, prev, form);
+    if (next.ok) {
+      setUrl("");
+      setTitle("");
+    }
+    return next;
+  }, EMPTY);
+  // YouTube dice el título de sus videos; las otras redes no.
+  const link = parseVideoUrl(url);
+  const needsTitle = link !== null && link.platform !== "youtube";
+  return (
+    <form action={action} className="inline-form">
+      <label className="field">
+        <span className="field-label">Enlace de un video de YouTube, TikTok, Instagram o Facebook</span>
+        <input
+          name="url" type="url" required placeholder="https://www.youtube.com/shorts/…"
+          value={url} onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+      {needsTitle && (
+        <label className="field">
+          <span className="field-label">Título del video, tal como aparece en la red</span>
+          <input name="title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </label>
+      )}
+      <button disabled={pending}>{pending ? "Comprobando…" : "Agregar video"}</button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function VoteForm({ a, b, start }: { a: string; b: string; start: number }) {
+  const [state, action, pending] = useActionState(voteDupe.bind(null, a, b), EMPTY);
+  const [score, setScore] = useState(start);
+  return (
+    <form action={action} className="stack">
+      <label className="rate">
+        <span className="field-label">Oliste los dos: ¿cuánto se parecen? <strong>{score} %</strong></span>
+        <input type="range" name="score" min={0} max={100} step={5} value={score} onChange={(e) => setScore(Number(e.target.value))} />
+        <span className="rate-ends"><span>nada</span><span>idénticos</span></span>
+      </label>
+      <button className="primary" disabled={pending}>Guardar mi voto</button>
+      <Result state={state} />
+    </form>
+  );
+}
