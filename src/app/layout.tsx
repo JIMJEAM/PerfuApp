@@ -3,6 +3,8 @@ import { El_Messiri, Hanken_Grotesk } from "next/font/google";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { SiteSearch } from "@/components/site-search.tsx";
+import { isModerator } from "@/server/auth.ts";
+import { countWaiting } from "@/server/moderation.ts";
 import { leave } from "./actions.ts";
 import { currentUser } from "./session.ts";
 import "./globals.css";
@@ -20,6 +22,7 @@ export const viewport: Viewport = { themeColor: "#12241d" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await currentUser();
+  const waiting = isModerator(user) ? countWaiting() : null;
   return (
     <html lang="es-MX" className={`${display.variable} ${body.variable}`}>
       <body>
@@ -27,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <header className="site-header">
           <Link href="/" className="brand"><BrandMark />PerfuApp</Link>
           <nav aria-label="Principal">
+            {waiting && <Link href="/moderacion">Moderación <span className="count">{waiting.reviews + waiting.videos}</span></Link>}
             <Link href="/perfumes">Explorar</Link>
             <Link href="/dupes">Dupes árabes</Link>
             <Link href="/comparar">Comparar</Link>

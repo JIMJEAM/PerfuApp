@@ -51,11 +51,24 @@ Al abrir una ficha se consulta a los proveedores que tengan clave, se descartan 
 
 **Sugerencias y listas.** De YouTube se consulta el oEmbed oficial: que el video exista, que sea vertical y su título. TikTok, Instagram y Facebook no dan esos datos sin una cuenta de desarrollador, así que el título lo escribe quien trae el enlace y no se comprueba que el video siga publicado. Una sugerencia nunca cambia el título de un video que ya estaba, va al final de la ficha y no sale en la portada.
 
+Las sugerencias esperan en `video_suggestions` hasta que alguien las publica (ver «Moderación»).
+
 **Orden.** Primero en español; dentro de eso, lo del último año de más nuevo a más viejo, luego lo que no dice su fecha y al final lo antiguo, alternando redes. La fecha de TikTok e Instagram sale del propio enlace. El idioma es el que declara la red; el título lo decide si no hay ninguno, y lo corrige si es claramente español (`language.ts`).
 
 **Reproductor.** Cada red usa su reproductor oficial en un marco. Las que no dan miniatura muestran el título como portada.
 
 Para sumar otra fuente, implementa `VideoProvider` (`src/server/videos/types.ts`) y añádela en `configuredProviders`.
+
+## Moderación
+
+Lo que escribe la gente está «en espera», «publicada» o «rechazada» (`src/server/moderation.ts`), y las páginas públicas solo muestran lo publicado. Modera quien esté en `MODERATORS`; la página `/moderacion` y cada una de sus acciones lo comprueban en el servidor.
+
+- **Reseñas.** Cambiar el texto la devuelve a la espera. Mientras no se publica, su puntuación tampoco entra en el promedio. Una puntuación sin texto no se revisa.
+- **Videos.** Cada propuesta vive en `video_suggestions`, y la ficha muestra las publicadas con el título que se leyó. La rechazada queda apuntada, para que no vuelva a la cola si la envían igual.
+- **Cambios a mitad de la lectura.** Cada decisión lleva la fecha y el estado de lo que se leyó. Si su autor lo cambió o alguien más lo revisó después, no se aplica y hay que leerlo de nuevo.
+- **Versiones anteriores.** Publicaban las sugerencias al instante, en `perfume_videos` y como «comunidad». Durante un despliegue aún pueden hacerlo: ninguna consulta las muestra y pasan a la espera la próxima vez que se carga el catálogo. Un disparador de la base devuelve a la espera la reseña publicada cuyo texto cambien.
+
+Para quitar un video que trajo un canal o la búsqueda está `HIDDEN` en `data/videos.ts`: vale para todas las fichas.
 
 ## Límites conocidos
 
@@ -63,7 +76,8 @@ Para sumar otra fuente, implementa `VideoProvider` (`src/server/videos/types.ts`
 - **El parecido se calcula en cada visita** recorriendo el catálogo. El directorio de dupes tarda medio segundo la primera vez y luego se recuerda hasta que cambia la base. Con varios miles de perfumes convendrá guardar los pares ya calculados.
 - **La búsqueda por foto usa el procesador del servidor**: 1 o 2 segundos por foto, hasta 6 si la etiqueta no se lee. Con muchas personas a la vez habrá cola.
 - **Límites por conexión.** Toman la última dirección de `X-Forwarded-For`, la que pone el proxy. Con más de un proxy delante, indica cuántos en `PROXY_HOPS`. Sin ningún proxy, quien entra puede falsificarla.
-- **No hay moderación** de reseñas ni videos, ni recuperación de contraseña. Hacen falta antes de abrir el registro al público.
+- **No hay recuperación de contraseña**: las cuentas no tienen correo. Quien la olvide tiene que crear otra.
+- **Nadie avisa a quien modera** de que hay algo en espera: el número sale en el menú al entrar.
 - **Los canales se revisan mientras el servidor está encendido.** Si se apaga, al volver recupera lo pendiente: con la API, las últimas 200 subidas de cada canal si pasaron más de 10 días.
 - **Muchos originales siguen sin dupe confirmado**: 89 de 255 tienen alguna fuente. En los demás el porcentaje sale solo de las notas, no pasa de 70 % y se marca «Sin confirmar». Para confirmarlos hay que agregar el par y su fuente a `data/dupes.ts`.
 - **La mayoría de los pares descansa en una sola fuente**: 135 de 175, y en 126 es la hoja comunitaria de clones, que es una opinión de aficionados. Por eso un par con una fuente no pasa de 85 % aunque sus notas sean idénticas.

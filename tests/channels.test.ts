@@ -8,7 +8,7 @@ import { shortVideosFor } from "../src/server/videos/index.ts";
 import { latestVideos, linkVideo, listVideos } from "../src/server/videos/store.ts";
 import type { ChannelSource, ShortVideo, Upload } from "../src/server/videos/types.ts";
 import { youtubeChannels } from "../src/server/videos/youtube.ts";
-import { useTestDatabase } from "./helpers.ts";
+import { publishSuggestion, useTestDatabase } from "./helpers.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -111,7 +111,7 @@ describe("canales que se siguen", () => {
 
   it("completa un video que antes llegó por una búsqueda o una sugerencia", async () => {
     const [asad, khamrah] = [getPerfume("lattafa-asad")!, getPerfume("lattafa-khamrah")!];
-    linkVideo(db, asad.id, "comunidad", 1, short("asadkhamrah", "Asad: título de la gente"));
+    publishSuggestion(db, asad.id, short("asadkhamrah", "Asad: título de la gente"));
     const source = fakeSource({ UCuno: [upload("asadkhamrah", "Asad vs Khamrah, ¿cuál compro?")] });
     const scan = () => scanChannels({ source, channels: [["UCuno", "Uno"]] });
     await scan();

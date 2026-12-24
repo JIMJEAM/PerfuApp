@@ -27,8 +27,20 @@ const DUMMY_HASH = `${"0".repeat(32)}:${"0".repeat(128)}`;
 /** En la base solo se guarda el resumen: robarla no permite suplantar sesiones. */
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
+/** La base solo iguala mayúsculas y minúsculas sin acento: «josé» y «JOSÉ» son dos cuentas. Aquí tiene que valer lo mismo. */
+const fold = (name: string) => name.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
+/** Las cuentas que moderan, separadas por comas en MODERATORS. */
+export const moderators = (env: NodeJS.ProcessEnv = process.env) => (env.MODERATORS ?? "").split(",").map(fold).filter(Boolean);
+
+export const isModerator = (user: Pick<SessionUser, "username"> | null, env?: NodeJS.ProcessEnv) =>
+  user !== null && moderators(env).includes(fold(user.username));
+
+/** Nulo si el nombre está ocupado. El de quien modera no se puede crear: otra persona lo tomaría para moderar. */
 export async function registerUser(username: string, password: string): Promise<SessionUser | null> {
   const hash = await hashPassword(password);
+  // Después de calcularlo: si respondiera antes, el tiempo diría quién modera.
+  if (isModerator({ username })) return null;
   const row = getDb()
     .prepare("INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING id, username")
     .get(username, hash, Date.now()) as SessionUser | undefined;

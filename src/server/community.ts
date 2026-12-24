@@ -1,5 +1,6 @@
 import { getCards, type PerfumeCard } from "./catalog.ts";
 import { getDb } from "./db.ts";
+import type { State } from "./moderation.ts";
 
 export type CollectionStatus = "tengo" | "quiero" | "probe";
 export const RATING_KEYS = ["scent", "longevity", "sillage", "value"] as const;
@@ -12,39 +13,51 @@ export interface Review extends Ratings {
   createdAt: number;
 }
 
-export function saveReview(userId: number, perfumeId: number, ratings: Ratings, body: string): void {
-  getDb()
+/** Un texto nuevo espera a que lo revisen; el mismo sigue como estaba y con su fecha. Lo de quien modera se publica al guardarlo. */
+export function saveReview(userId: number, perfumeId: number, ratings: Ratings, body: string, moderator = false): State {
+  const now = Date.now();
+  const { state } = getDb()
     .prepare(
-      `INSERT INTO reviews (user_id, perfume_id, scent, longevity, sillage, value, body, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO reviews (user_id, perfume_id, scent, longevity, sillage, value, body, created_at, state, decided_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT DO UPDATE SET scent = excluded.scent, longevity = excluded.longevity, sillage = excluded.sillage,
-         value = excluded.value, body = excluded.body, created_at = excluded.created_at`,
+         value = excluded.value, body = excluded.body, decided_at = COALESCE(excluded.decided_at, decided_at),
+         created_at = CASE WHEN body = excluded.body THEN created_at ELSE excluded.created_at END,
+         state = CASE WHEN excluded.state = 'espera' AND body = excluded.body THEN state ELSE excluded.state END
+       RETURNING state`,
     )
-    .run(userId, perfumeId, ratings.scent, ratings.longevity, ratings.sillage, ratings.value, body, Date.now());
+    .get(
+      userId, perfumeId, ratings.scent, ratings.longevity, ratings.sillage, ratings.value, body, now,
+      moderator ? "publicada" : "espera", moderator ? now : null,
+    ) as { state: State };
+  return state;
 }
 
-/** Las reseñas con texto; el promedio y el total cuentan también las que solo puntúan. */
+/** Las reseñas ya publicadas. El promedio y el total cuentan también las que solo puntúan: sin texto no hay nada que revisar. */
 export function getReviews(perfumeId: number): { reviews: Review[]; average: Ratings | null; count: number } {
   const db = getDb();
   const reviews = db
     .prepare(
       `SELECT u.username, r.scent, r.longevity, r.sillage, r.value, r.body, r.created_at AS createdAt
-       FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.perfume_id = ? AND r.body <> '' ORDER BY r.created_at DESC LIMIT 30`,
+       FROM reviews r JOIN users u ON u.id = r.user_id WHERE r.perfume_id = ? AND r.body <> '' AND r.state = 'publicada'
+       ORDER BY r.created_at DESC LIMIT 30`,
     )
     .all(perfumeId) as unknown as Review[];
   const { count, ...average } = db
     .prepare(
       `SELECT COUNT(*) AS count, AVG(scent) AS scent, AVG(longevity) AS longevity, AVG(sillage) AS sillage, AVG(value) AS value
-       FROM reviews WHERE perfume_id = ?`,
+       FROM reviews WHERE perfume_id = ? AND (body = '' OR state = 'publicada')`,
     )
     .get(perfumeId) as unknown as Ratings & { count: number };
   return { reviews: reviews.map((r) => ({ ...r })), average: count > 0 ? average : null, count };
 }
 
-export function ownReview(userId: number, perfumeId: number): (Ratings & { body: string; createdAt: number }) | null {
+export type OwnReview = Ratings & { body: string; state: State };
+
+export function ownReview(userId: number, perfumeId: number): OwnReview | null {
   const row = getDb()
-    .prepare("SELECT scent, longevity, sillage, value, body, created_at AS createdAt FROM reviews WHERE user_id = ? AND perfume_id = ?")
-    .get(userId, perfumeId) as (Ratings & { body: string; createdAt: number }) | undefined;
+    .prepare("SELECT scent, longevity, sillage, value, body, state FROM reviews WHERE user_id = ? AND perfume_id = ?")
+    .get(userId, perfumeId) as OwnReview | undefined;
   return row ? { ...row } : null;
 }
 

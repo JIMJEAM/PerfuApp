@@ -21,6 +21,20 @@ La clave se escribe solo ahí. No la pongas en ningún archivo del proyecto: lo 
 
 Desactiva las vistas previas de *pull requests* si no las usas: cada una es otra copia de la app.
 
+## Moderar lo que envía la gente
+
+Las reseñas con texto y los videos sugeridos no se ven hasta que alguien los publica. Para poder hacerlo:
+
+1. **Primero** crea tu cuenta en el sitio, en **Entrar**, y comprueba que entras con ella.
+2. En hPanel, **Variables de entorno**, añade `MODERATORS` con tu nombre de usuario. Si son varias personas, sepáralas con comas.
+3. **Redistribuir**, para que la app la lea.
+
+Al entrar verás **Moderación** en el menú, con el número de reseñas y videos en espera. Ahí publicas o rechazas. En **Ya revisado** puedes cambiar de opinión o quitar algo que ya estaba publicado. Lo que envías tú se publica al instante.
+
+El orden importa: la app no deja crear una cuenta con un nombre que ya está en `MODERATORS`, para que nadie lo tome antes que tú. Y si pones uno que registró otra persona, esa persona modera.
+
+Si algún día vuelves a una versión anterior a la moderación (24 de diciembre de 2026), ten en cuenta que esa muestra todo, también lo rechazado, hasta que publiques otra vez una nueva.
+
 ## Usar tu propio dominio
 
 En un dominio temporal Hostinger le prohíbe la entrada a Google (cambia `robots.txt`), así que el sitio no sale en las búsquedas. Para que salga:
@@ -40,6 +54,7 @@ Al arrancar una versión nueva, la app pasa a la base los cambios de `data/` sin
 ## Si algo falla
 
 - **El sitio no abre.** Mira **Registros de tiempo de ejecución** en el panel del sitio. Al encenderse por primera vez escribe «Catálogo listo: 1641 perfumes». Si dice «[catalogo] no se pudo poner al día», sigue con el catálogo anterior y lo intenta otra vez a los 10 minutos; si no tenía ninguno, se apaga para que Hostinger la vuelva a encender.
+- **No aparece «Moderación» en el menú.** Al arrancar, el registro dice si falta `MODERATORS` o si no hay ninguna cuenta con ese nombre («[moderacion]»).
 - **La búsqueda por foto falla o el proceso se queda sin memoria.** El modelo local usa el procesador y unos 400 MB de memoria del plan. Con `VISION_PROVIDER=openrouter` se apaga y todas las fotos van a OpenRouter.
 - **Una variable de la foto está mal escrita.** El registro lo dice al arrancar («[vision] mal configurada») y la app sigue con lo que sí funciona.
 - **OpenRouter no responde.** El registro dice por qué: 401, la clave no vale; 402, no hay saldo; «límite de 200 fotos al día», súbelo con `OPENROUTER_DAILY_LIMIT`.

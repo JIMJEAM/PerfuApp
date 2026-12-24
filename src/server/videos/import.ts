@@ -3,7 +3,7 @@ import { parseVideoUrl, type VideoLink } from "./links.ts";
 import { catalogEntries, perfumesIn } from "./match.ts";
 import { resolveVideo } from "./oembed.ts";
 import { mentionsPerfume } from "./relevance.ts";
-import { linkVideo } from "./store.ts";
+import { knownTitle, linkVideo } from "./store.ts";
 
 const PLATFORM = { youtube: "Short", tiktok: "TikTok", instagram: "Reel", facebook: "Reel" };
 const AT_ONCE = 6;
@@ -51,17 +51,12 @@ export async function importLinks(db: DatabaseSync, text: string, slug?: string)
   const catalog = catalogEntries(db);
   const chosen = catalog.find((p) => p.slug === slug);
   if (slug && !chosen) throw new Error(`No existe el perfume «${slug}». Usa lo que sale en la dirección de su ficha.`);
-  // El título que escribió alguien al sugerir un video no sirve: importarlo lo daría por revisado.
-  const stored = db.prepare(
-    `SELECT title FROM videos v WHERE platform = ? AND external_id = ?
-       AND EXISTS (SELECT 1 FROM perfume_videos WHERE video_id = v.id AND origin <> 'comunidad')`,
-  );
   const report: ImportReport = { added: 0, untitled: [], unrelated: [], unavailable: [], unanswered: [] };
 
   const importOne = async (entry: Entry) => {
     // YouTube siempre dice su título; a los demás, si no lo traen, se les pone uno con el perfume indicado.
     const assumed = !entry.title && entry.platform !== "youtube" ? chosen : undefined;
-    const known = stored.get(entry.platform, entry.externalId)?.title as string | undefined;
+    const known = knownTitle(db, entry);
     const video = await resolveVideo(
       entry.url,
       entry.title || known || (assumed && `${PLATFORM[entry.platform]} sobre ${assumed.name} de ${assumed.house}`),

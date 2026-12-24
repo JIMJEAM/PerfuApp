@@ -9,6 +9,7 @@ import { ShortVideos } from "@/components/short-videos.tsx";
 import { ACCORDS } from "@/core/accords.ts";
 import { noteCredit, photoCredit } from "@/core/credit.ts";
 import type { Layer, Season } from "@/core/types.ts";
+import { isModerator } from "@/server/auth.ts";
 import { getPerfume as loadPerfume, type PerfumeDetail } from "@/server/catalog.ts";
 import { collectionStatus, getReviews, ownReview, RATING_KEYS, type RatingKey } from "@/server/community.ts";
 import { findDupes } from "@/server/dupes.ts";
@@ -39,7 +40,7 @@ async function Videos({ perfume }: { perfume: PerfumeDetail }) {
   return videos.length > 0 ? (
     <ShortVideos videos={videos} />
   ) : (
-    <p className="empty">Todavía no hay videos de {perfume.name}. Agrega el primero con su enlace.</p>
+    <p className="empty">Todavía no hay videos de {perfume.name}. Envía el primero con su enlace.</p>
   );
 }
 
@@ -136,7 +137,7 @@ export default async function PerfumePage({ params }: Props) {
           <a href={googleShortVideosUrl(perfume)} target="_blank" rel="noreferrer">Ver más en Google</a>
         </div>
         <Suspense fallback={<p className="muted">Buscando videos…</p>}><Videos perfume={perfume} /></Suspense>
-        {user ? <SuggestVideoForm slug={perfume.slug} /> : <LoginPrompt next={path} action="agregar un video" />}
+        {user ? <SuggestVideoForm slug={perfume.slug} /> : <LoginPrompt next={path} action="enviar un video" />}
       </section>
 
       <section className="section" aria-labelledby="dupes">
@@ -179,7 +180,7 @@ export default async function PerfumePage({ params }: Props) {
               ))}
             </dl>
           ) : (
-            <p className="empty">Nadie lo ha reseñado. ¿Cuánto te dura y qué tanto se nota?</p>
+            <p className="empty">Todavía no hay reseñas. ¿Cuánto te dura y qué tanto se nota?</p>
           )}
           <ul className="review-list">
             {reviews.map((r) => (
@@ -192,7 +193,7 @@ export default async function PerfumePage({ params }: Props) {
             ))}
           </ul>
         </div>
-        {user ? <ReviewForm slug={perfume.slug} mine={mine} /> : <LoginPrompt next={path} action="escribir una reseña" />}
+        {user ? <ReviewForm slug={perfume.slug} mine={mine} reviewed={!isModerator(user)} /> : <LoginPrompt next={path} action="escribir una reseña" />}
       </section>
     </article>
   );

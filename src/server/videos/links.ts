@@ -47,7 +47,7 @@ export function parseVideoUrl(raw: string): VideoLink | null {
     return { platform, externalId: id, url: `https://www.youtube.com/shorts/${id}`, publishedAt: null };
   }
   if (platform === "tiktok") {
-    const m = /^\/(@[\w.-]+)\/video\/(\d{5,20})/.exec(path);
+    const m = /^\/(@[\w.-]+)\/video\/([1-9]\d{4,19})/.exec(path);
     if (!m) return null;
     return { platform, externalId: m[2]!, url: `https://www.tiktok.com/${m[1]}/video/${m[2]}`, publishedAt: tiktokDate(m[2]!) };
   }
@@ -55,10 +55,10 @@ export function parseVideoUrl(raw: string): VideoLink | null {
     const id = /^\/(?!share\/)(?:[\w.]+\/)?(?:reels?|p|tv)\/([\w-]{5,60})\/?$/.exec(path)?.[1];
     return id ? { platform, externalId: id, url: `https://www.instagram.com/reel/${id}/`, publishedAt: instagramDate(id) } : null;
   }
-  // El mismo video tiene varias direcciones en Facebook; se guarda una sola.
+  // El mismo video tiene varias direcciones en Facebook; se guarda una sola. Aquí y en TikTok, sin ceros delante: serían otra más.
   const id =
-    /^\/reels?\/(\d+)/.exec(path)?.[1] ?? /\/videos\/(?:[^/]+\/)?(\d+)\/?$/.exec(path)?.[1] ??
-    (/^\/watch\/?$/.test(path) ? /^\d+$/.exec(url.searchParams.get("v") ?? "")?.[0] : undefined);
+    /^\/reels?\/([1-9]\d*)/.exec(path)?.[1] ?? /\/videos\/(?:[^/]+\/)?([1-9]\d*)\/?$/.exec(path)?.[1] ??
+    (/^\/watch\/?$/.test(path) ? /^[1-9]\d*$/.exec(url.searchParams.get("v") ?? "")?.[0] : undefined);
   return id ? { platform, externalId: id, url: `https://www.facebook.com/reel/${id}/`, publishedAt: null } : null;
 }
 

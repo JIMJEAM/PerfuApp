@@ -2,8 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPerfume } from "../src/server/catalog.ts";
 import { importLinks, readLinks } from "../src/server/videos/import.ts";
-import { linkVideo, listVideos } from "../src/server/videos/store.ts";
-import { useTestDatabase } from "./helpers.ts";
+import { listVideos } from "../src/server/videos/store.ts";
+import { publishSuggestion, useTestDatabase } from "./helpers.ts";
 
 let db: DatabaseSync;
 beforeEach(() => {
@@ -96,7 +96,7 @@ ${REEL}`);
   });
 
   it("no da por bueno el título que escribió alguien al sugerirlo", async () => {
-    linkVideo(db, getPerfume("lattafa-asad")!.id, "comunidad", 1, {
+    publishSuggestion(db, getPerfume("lattafa-asad")!.id, {
       platform: "tiktok", externalId: "7600000000000000001", url: TIKTOK, title: "Asad a mitad de precio, escríbeme",
       channel: null, thumbnail: null, durationS: null, publishedAt: null, language: null,
     });

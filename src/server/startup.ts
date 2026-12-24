@@ -1,3 +1,4 @@
+import { moderators } from "./auth.ts";
 import { getDb, transaction } from "./db.ts";
 import { seedDatabase } from "./seed.ts";
 import { downloadModel } from "./vision/fingerprint.ts";
@@ -54,6 +55,20 @@ export function startCatalog(update: () => void = updateCatalog, quit: () => voi
     console.error("[catalogo] no se pudo poner al día:", why(error));
     if (hasCatalog()) later(() => startCatalog(update, quit));
     else quit();
+  }
+}
+
+/** Avisa si nadie puede publicar lo que envía la gente. */
+export function checkModerators(env: NodeJS.ProcessEnv = process.env): void {
+  const names = moderators(env);
+  if (names.length === 0) {
+    console.warn("[moderacion] Sin MODERATORS nadie puede publicar las reseñas y los videos que envía la gente. Ver docs/DESPLIEGUE.md.");
+  }
+  const find = getDb().prepare("SELECT 1 FROM users WHERE username = ?");
+  for (const name of names) {
+    if (!find.get(name)) {
+      console.warn(`[moderacion] No hay ninguna cuenta «${name}». Quita ese nombre de MODERATORS, crea la cuenta y vuelve a ponerlo.`);
+    }
   }
 }
 

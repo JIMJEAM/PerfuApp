@@ -10,7 +10,7 @@ import { latestVideos, linkVideo, listVideos } from "../src/server/videos/store.
 import { parseClock, serpapiProvider } from "../src/server/videos/serpapi.ts";
 import type { ShortVideo, VideoProvider } from "../src/server/videos/types.ts";
 import { parseIsoDuration, youtubeProvider } from "../src/server/videos/youtube.ts";
-import { useTestDatabase } from "./helpers.ts";
+import { publishSuggestion, useTestDatabase } from "./helpers.ts";
 
 let db: DatabaseSync;
 beforeEach(() => {
@@ -59,6 +59,9 @@ describe("enlaces", () => {
     for (const url of [
       "javascript:alert(1)", "https://youtube.com.malo.com/shorts/YO2Rrj56uP4", "http://localhost/shorts/x",
       "https://www.youtube.com/@canal", "no es un enlace", "", "https://vm.tiktok.com/ZMabc/", "https://fb.watch/abc/",
+      // Con un cero delante serían el mismo video con otro id, y se saltaría la lista de los que no deben salir.
+      "https://www.tiktok.com/@x/video/07511120508843347231", "https://www.facebook.com/reel/01527717846086593",
+      "https://www.facebook.com/x/videos/01527717846086593/", "https://www.facebook.com/watch/?v=01527717846086593",
       "https://www.instagram.com/share/reel/BAEabcdefg/", "https://www.instagram.com/flor.byp/", "https://www.facebook.com/watch/?v=x'y",
     ]) expect(parseVideoUrl(url)).toBeNull();
   });
@@ -162,8 +165,9 @@ describe("búsqueda con caché", () => {
   it("una búsqueda abundante no tapa los videos curados ni los de la gente", async () => {
     const asad = getPerfume("lattafa-asad")!;
     const found = Array.from({ length: 40 }, (_, i) => video(`busqueda${String(i).padStart(3, "0")}`, "Lattafa Asad"));
-    linkVideo(db, asad.id, "comunidad", 1, video("comunidad01", "Asad"));
-    linkVideo(db, asad.id, "comunidad", 2, video("comunidad02", "Asad"));
+    publishSuggestion(db, asad.id, video("comunidad01", "Asad"));
+    db.exec("UPDATE video_suggestions SET created_at = 1");
+    publishSuggestion(db, asad.id, video("comunidad02", "Asad"));
     const videos = await shortVideosFor(asad, [provider(async () => found)]);
     const from = (origin: string) => videos.filter((v) => v.origin === origin).map((v) => v.externalId);
     expect(from("busqueda")).toHaveLength(16);
@@ -182,7 +186,7 @@ describe("búsqueda con caché", () => {
   it("olvida a los 30 días lo que no se pudo renovar, pero no lo que sugirió la gente", async () => {
     const found = [video("aaaaaaaaaaa", "Yara de Lattafa"), video("ccccccccccc", "Yara Lattafa reseña")];
     await shortVideosFor(yara(), [provider(async () => found)]);
-    linkVideo(db, yara().id, "comunidad", 0, video("ddddddddddd", "Yara: mi opinión"));
+    publishSuggestion(db, yara().id, video("ddddddddddd", "Yara: mi opinión"));
     db.prepare("UPDATE perfume_videos SET added_at = added_at - 31 * 86400000").run();
     expect((await shortVideosFor(yara(), [])).map((v) => v.externalId)).toEqual(["ddddddddddd"]);
     expect((await shortVideosFor(getPerfume("lattafa-asad")!, [])).length).toBeGreaterThan(3);
@@ -192,14 +196,14 @@ describe("búsqueda con caché", () => {
   it("volver a sugerir un video curado no cambia su lugar", async () => {
     const asad = getPerfume("lattafa-asad")!;
     const before = await shortVideosFor(asad, []);
-    linkVideo(db, asad.id, "comunidad", 9e9, before[0]!);
+    publishSuggestion(db, asad.id, before[0]!);
     expect(await shortVideosFor(asad, [])).toEqual(before);
   });
 
   it("una sugerencia no puede cambiar el título de un video que ya estaba", () => {
     const [asad, khamrah] = [getPerfume("lattafa-asad")!, getPerfume("lattafa-khamrah")!];
     const curated = listVideos(db, asad.id).find((v) => v.platform === "tiktok")!;
-    linkVideo(db, khamrah.id, "comunidad", 1, { ...curated, title: "Khamrah: un título inventado", channel: "otro" });
+    publishSuggestion(db, khamrah.id, { ...curated, title: "Khamrah: un título inventado", channel: "otro" });
     linkVideo(db, asad.id, "busqueda", 0, { ...curated, title: "Asad #fyp #viral", durationS: 40 });
     expect(listVideos(db, asad.id).find((v) => v.externalId === curated.externalId)).toEqual({ ...curated, durationS: 40 });
     expect(listVideos(db, khamrah.id).find((v) => v.externalId === curated.externalId)?.title).toBe(curated.title);
@@ -207,14 +211,14 @@ describe("búsqueda con caché", () => {
 
   it("lo que sugiere la gente va al final de la ficha", () => {
     const asad = getPerfume("lattafa-asad")!;
-    linkVideo(db, asad.id, "comunidad", 9e9, video("comunidad01", "Reseña de Asad", { publishedAt: Date.now() }));
+    publishSuggestion(db, asad.id, video("comunidad01", "Reseña de Asad", { publishedAt: Date.now() }));
     linkVideo(db, asad.id, "busqueda", 0, video("ingles00001", "Asad review", { language: "en" }));
     expect(listVideos(db, asad.id).slice(-2).map((v) => v.externalId)).toEqual(["ingles00001", "comunidad01"]);
   });
 
   it("sugerir un video que ya encontró la búsqueda no lo manda al final", () => {
     linkVideo(db, yara().id, "busqueda", 0, video("yaralattafa", "Reseña de Yara", { publishedAt: Date.now() }));
-    linkVideo(db, yara().id, "comunidad", 9e9, video("yaralattafa", "Reseña de Yara"));
+    publishSuggestion(db, yara().id, video("yaralattafa", "Reseña de Yara"));
     expect(listVideos(db, yara().id)[0]).toMatchObject({ externalId: "yaralattafa", origin: "busqueda" });
   });
 
@@ -272,7 +276,7 @@ describe("orden", () => {
 
   it("la portada mezcla las cuatro redes, sin repetir ni mostrar lo que nadie revisó", () => {
     const asad = getPerfume("lattafa-asad")!;
-    linkVideo(db, asad.id, "comunidad", 1, video("comunidad01", "Reseña de Asad", { publishedAt: Date.now() }));
+    publishSuggestion(db, asad.id, video("comunidad01", "Reseña de Asad", { publishedAt: Date.now() }));
     const videos = latestVideos(db, 12);
     expect(videos).toHaveLength(12);
     expect(new Set(videos.map((v) => v.externalId)).size).toBe(12);

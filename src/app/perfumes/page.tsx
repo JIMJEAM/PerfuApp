@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { PerfumeRow } from "@/components/perfume-row.tsx";
 import { ACCORDS } from "@/core/accords.ts";
 import { listNotes, searchPerfumes } from "@/server/catalog.ts";
-import { many, one, oneOf, type SearchParams } from "../params.ts";
+import { many, one, oneOf, pageParam, type SearchParams } from "../params.ts";
 
 export const metadata: Metadata = { title: "Explorar perfumes" };
 const PAGE = 48;
@@ -20,7 +20,7 @@ export default async function Explore({ searchParams }: { searchParams: SearchPa
   const gender = oneOf(params.genero, ["M", "F", "U"] as const);
   const season = oneOf(params.temporada, ["primavera", "verano", "otono", "invierno"] as const);
   const origin = oneOf(params.origen, ["arabe", "otros"] as const);
-  const page = Math.min(500, Math.max(1, Math.trunc(Number(one(params.pagina) ?? 1)) || 1));
+  const page = pageParam(params.pagina);
   const { items, total, corrected } = searchPerfumes({
     q, withNotes, withoutNotes, accord, gender, season, origin, limit: PAGE, offset: (page - 1) * PAGE,
   });

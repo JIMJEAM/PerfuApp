@@ -7,6 +7,7 @@ import { HIDDEN, VIDEOS } from "../../data/videos.ts";
 import { brandInput, loadBrands } from "./brands.ts";
 import { catalogChanged, transaction } from "./db.ts";
 import { insertNotes, perfumeSlug, upsertPerfume } from "./ingest.ts";
+import { queueUnreviewed } from "./moderation.ts";
 import { loadScento } from "./scento.ts";
 import { parseVideoUrl, youtubeThumbnail } from "./videos/links.ts";
 import { deleteUnusedVideos, linkVideo } from "./videos/store.ts";
@@ -94,6 +95,7 @@ export function seedDatabase(db: DatabaseSync): { perfumes: number; dupes: numbe
       }
     }
 
+    queueUnreviewed(db);
     db.exec("DELETE FROM perfume_videos WHERE origin = 'curado'; DELETE FROM hidden_videos;");
     const hide = db.prepare("INSERT OR IGNORE INTO hidden_videos (platform, external_id) VALUES (?, ?)");
     for (const { platform, externalId } of HIDDEN.map(videoLink)) hide.run(platform, externalId);

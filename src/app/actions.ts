@@ -5,16 +5,15 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import {
-  checkCredentials, createSession, destroySession, registerUser, SESSION_COOKIE, SESSION_SECONDS,
+  checkCredentials, createSession, destroySession, isModerator, registerUser, SESSION_COOKIE, SESSION_SECONDS,
 } from "../server/auth.ts";
 import { getPerfume } from "../server/catalog.ts";
 import { RATING_KEYS, saveReview, setCollection } from "../server/community.ts";
-import { getDb } from "../server/db.ts";
 import { saveDupeVote } from "../server/dupes.ts";
+import * as moderation from "../server/moderation.ts";
 import { allow, clientIp } from "../server/rate-limit.ts";
 import { mentionsPerfume } from "../server/videos/relevance.ts";
 import { resolveVideo, type LinkError } from "../server/videos/oembed.ts";
-import { linkVideo } from "../server/videos/store.ts";
 import { safePath } from "./params.ts";
 import { currentUser } from "./session.ts";
 
@@ -69,12 +68,13 @@ const reviewSchema = z.object({
 export async function review(slug: string, _prev: FormState, form: FormData): Promise<FormState> {
   const user = await currentUser();
   if (!user) return NEEDS_LOGIN;
+  if (!allow(`resena:${user.id}`, 20, 60 * MINUTE)) return { error: "Llegaste al límite de 20 reseñas por hora." };
   const perfume = getPerfume(slug);
   if (!perfume) return { error: "Este perfume ya no existe." };
   const parsed = reviewSchema.safeParse(Object.fromEntries([...RATING_KEYS, "body"].map((k) => [k, form.get(k) ?? ""])));
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const { body, ...ratings } = parsed.data;
-  saveReview(user.id, perfume.id, ratings, body);
+  saveReview(user.id, perfume.id, ratings, body, isModerator(user));
   revalidatePath(`/perfumes/${slug}`);
   return { ok: "Reseña guardada." };
 }
@@ -125,9 +125,39 @@ export async function suggestVideo(slug: string, _prev: FormState, form: FormDat
   if (!mentionsPerfume(video.title, perfume)) {
     return { error: `El título del video no menciona ${perfume.name}.` };
   }
-  if (!linkVideo(getDb(), perfume.id, "comunidad", Math.floor(Date.now() / 1000), video)) {
-    return { error: "Ese video se quitó de la app." };
-  }
+  const state = moderation.suggestVideo(perfume.id, user.id, video, isModerator(user));
   revalidatePath(`/perfumes/${slug}`);
-  return { ok: "Video agregado." };
+  return SUGGESTED[state];
+}
+
+const SUGGESTED: Record<moderation.State | "quitado", FormState> = {
+  espera: { ok: "Gracias. El video se verá cuando lo revisemos." },
+  publicada: { ok: "El video ya está en la ficha." },
+  rechazada: { error: "Ese video ya se revisó y no se publicó." },
+  quitado: { error: "Ese video se quitó de la app." },
+};
+
+const DECIDED: Record<moderation.Verdict | Exclude<moderation.Outcome, "hecho">, FormState> = {
+  publicada: { ok: "Publicado" },
+  rechazada: { ok: "Rechazado" },
+  cambiada: { error: "Su autor lo cambió, o ya lo revisó alguien más, después de que abriste la página. Míralo otra vez." },
+  oculta: { error: "Está en la lista HIDDEN de data/videos.ts y no se puede publicar." },
+};
+
+async function moderate(form: FormData, decide: (verdict: moderation.Verdict) => moderation.Outcome): Promise<FormState> {
+  if (!isModerator(await currentUser())) return { error: "Tu cuenta no modera." };
+  const verdict = z.enum(["publicada", "rechazada"]).safeParse(form.get("verdict"));
+  if (!verdict.success) return { error: "No se pudo guardar. Recarga la página." };
+  const outcome = decide(verdict.data);
+  // Si no se pudo, también: la página trae el texto nuevo.
+  revalidatePath("/", "layout");
+  return DECIDED[outcome === "hecho" ? verdict.data : outcome];
+}
+
+export async function moderateReview(read: moderation.ReviewRead, _prev: FormState, form: FormData): Promise<FormState> {
+  return moderate(form, (verdict) => moderation.decideReview(read, verdict));
+}
+
+export async function moderateVideo(read: moderation.VideoRead, _prev: FormState, form: FormData): Promise<FormState> {
+  return moderate(form, (verdict) => moderation.decideVideo(read, verdict));
 }

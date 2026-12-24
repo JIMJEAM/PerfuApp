@@ -1,5 +1,14 @@
+import type { DatabaseSync } from "node:sqlite";
 import { openDatabase } from "../src/server/db.ts";
+import { suggestVideo } from "../src/server/moderation.ts";
 import { seedDatabase } from "../src/server/seed.ts";
+import type { ShortVideo } from "../src/server/videos/types.ts";
+
+/** Una sugerencia ya publicada, como la que envía quien modera. */
+export function publishSuggestion(db: DatabaseSync, perfumeId: number, video: ShortVideo) {
+  db.exec("INSERT OR IGNORE INTO users (id, username, password_hash, created_at) VALUES (900, 'modera', 'x', 0)");
+  return suggestVideo(perfumeId, 900, video, true);
+}
 
 let seeded: Uint8Array | undefined;
 

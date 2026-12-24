@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { collect, enter, type FormState, review, suggestVideo, voteDupe } from "../app/actions.ts";
-import type { CollectionStatus, RatingKey, Ratings } from "../server/community.ts";
+import type { CollectionStatus, OwnReview, RatingKey } from "../server/community.ts";
+import type { State } from "../server/moderation.ts";
 import { parseVideoUrl } from "../server/videos/links.ts";
 
 const EMPTY: FormState = {};
@@ -86,7 +87,15 @@ const QUESTIONS: [RatingKey, string, string, string][] = [
   ["value", "Relación calidad-precio", "caro", "una ganga"],
 ];
 
-export function ReviewForm({ slug, mine }: { slug: string; mine: (Ratings & { body: string }) | null }) {
+/** Cómo va la reseña de quien la mira. Si ya se publicó, se ve en la lista. */
+const REVIEW_STATE: Record<State, string | null> = {
+  espera: "Tu reseña está en espera. Se verá cuando la revisemos.",
+  publicada: null,
+  rechazada: "Tu reseña no se publicó. Puedes cambiar el texto y enviarla otra vez.",
+};
+
+/** `reviewed`: su texto pasa por moderación. */
+export function ReviewForm({ slug, mine, reviewed }: { slug: string; mine: OwnReview | null; reviewed: boolean }) {
   const [state, action, pending] = useActionState(review.bind(null, slug), EMPTY);
   return (
     <form
@@ -99,6 +108,7 @@ export function ReviewForm({ slug, mine }: { slug: string; mine: (Ratings & { bo
         startTransition(() => action(data));
       }}
     >
+      {mine?.body && REVIEW_STATE[mine.state] && <p className="notice">{REVIEW_STATE[mine.state]}</p>}
       {QUESTIONS.map(([key, label, low, high]) => (
         <label key={key} className="rate">
           <span className="field-label">{label}</span>
@@ -109,8 +119,9 @@ export function ReviewForm({ slug, mine }: { slug: string; mine: (Ratings & { bo
       <label className="field">
         <span className="field-label">Tu experiencia (opcional)</span>
         <textarea name="body" rows={4} maxLength={2000} defaultValue={mine?.body} />
+        {reviewed && <span className="muted">El texto se revisa antes de publicarse.</span>}
       </label>
-      <button className="primary" disabled={pending}>{mine ? "Actualizar reseña" : "Publicar reseña"}</button>
+      <button className="primary" disabled={pending}>{mine ? "Actualizar reseña" : "Enviar reseña"}</button>
       <Result state={state} />
     </form>
   );
@@ -145,7 +156,7 @@ export function SuggestVideoForm({ slug }: { slug: string }) {
           <input name="title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
       )}
-      <button disabled={pending}>{pending ? "Comprobando…" : "Agregar video"}</button>
+      <button disabled={pending}>{pending ? "Comprobando…" : "Enviar video"}</button>
       <Result state={state} />
     </form>
   );

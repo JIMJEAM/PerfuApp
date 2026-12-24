@@ -118,7 +118,7 @@ interface Named {
   talked: number;
 }
 const NAMED = `p.id, p.name, h.name AS house,
-  (SELECT COUNT(*) FROM perfume_videos v WHERE v.perfume_id = p.id)
+  (SELECT COUNT(*) FROM perfume_videos v WHERE v.perfume_id = p.id AND v.origin <> 'comunidad')
   + (SELECT COUNT(*) FROM dupe_sources d WHERE d.original_id = p.id)
   + (SELECT COUNT(*) FROM dupe_sources d WHERE d.dupe_id = p.id) AS talked`;
 

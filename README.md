@@ -35,6 +35,7 @@ Copia `.env.example` como `.env.local`. Sin claves la app funciona con los video
 | `OPENROUTER_API_KEY` | Respaldo de la búsqueda por foto: lee el frasco o la caja cuando el modelo local falla o duda. Se paga por foto |
 | `VISION_PROVIDER`, `VISION_ENDPOINT`, `VISION_TOKEN` | Cambian el modelo de la búsqueda por foto, o la apagan. Ver [docs/VISION.md](docs/VISION.md) |
 | `SITE_URL` | Dirección pública, para el sitemap |
+| `MODERATORS` | Cuentas que publican las reseñas y los videos que envía la gente. Ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md#moderar-lo-que-envía-la-gente) |
 | `PERFUAPP_DB` | Otra ruta para la base de datos |
 
 ## Comandos
@@ -73,7 +74,7 @@ No ofrecen una forma pública y gratuita de seguir cuentas ajenas. Hay tres cami
 
 - **Automático**: con `SERPAPI_KEY`, cada ficha trae lo que Google muestra en «Videos cortos» de las cuatro redes.
 - **Por lista**: guarda en un archivo los enlaces que saques con una extensión como Link Grabber e impórtalos.
-- **Uno por uno**: el formulario de cada ficha.
+- **Uno por uno**: el formulario de cada ficha. Lo que envía quien modera se publica al instante; lo demás espera a que lo revisen.
 
 ### Quitar un video que no debía salir
 

@@ -142,6 +142,26 @@ const MIGRATIONS = [
   CREATE TABLE vision_calls (day TEXT PRIMARY KEY, calls INTEGER NOT NULL) WITHOUT ROWID;
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
   `,
+  // Moderación. Las reseñas que ya estaban publicadas también pasan a la espera.
+  `
+  ALTER TABLE reviews ADD COLUMN state TEXT NOT NULL DEFAULT 'espera' CHECK (state IN ('espera','publicada','rechazada'));
+  ALTER TABLE reviews ADD COLUMN decided_at INTEGER;
+  CREATE TABLE video_suggestions (
+    id INTEGER PRIMARY KEY,
+    perfume_id INTEGER NOT NULL REFERENCES perfumes(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    platform TEXT NOT NULL, external_id TEXT NOT NULL,
+    video TEXT NOT NULL, created_at INTEGER NOT NULL,
+    state TEXT NOT NULL DEFAULT 'espera' CHECK (state IN ('espera','publicada','rechazada')),
+    decided_at INTEGER,
+    UNIQUE (perfume_id, platform, external_id)
+  );
+  -- Si alguien cambia un texto ya publicado, vuelve a la espera. Aquí y no solo en el código, porque las versiones sin
+  -- moderación también escriben en esta base: durante un despliegue o si se vuelve a una de ellas.
+  CREATE TRIGGER reviews_edited AFTER UPDATE OF body ON reviews
+    WHEN NEW.state = 'publicada' AND NEW.body <> OLD.body AND NEW.decided_at IS OLD.decided_at
+    BEGIN UPDATE reviews SET state = 'espera' WHERE user_id = NEW.user_id AND perfume_id = NEW.perfume_id; END;
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

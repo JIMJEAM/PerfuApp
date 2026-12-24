@@ -54,7 +54,7 @@ describe("comunidad", () => {
     const perfume = getPerfume("lattafa-asad")!.id;
     expect(getReviews(perfume)).toEqual({ reviews: [], average: null, count: 0 });
     saveReview(ana.id, perfume, { ...ratings, scent: 2 }, "primera");
-    saveReview(ana.id, perfume, ratings, "corregida");
+    saveReview(ana.id, perfume, ratings, "corregida", true);
     saveReview(luis.id, perfume, { ...ratings, scent: 4 }, "");
     const { reviews, average, count } = getReviews(perfume);
     expect(ownReview(ana.id, perfume)).toMatchObject({ scent: 8, body: "corregida" });
@@ -68,7 +68,7 @@ describe("comunidad", () => {
     const perfume = getPerfume("lattafa-asad")!.id;
     const add = db.prepare("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 0) RETURNING id");
     const person = (name: string) => (add.get(name) as { id: number }).id;
-    saveReview(person("escribe"), perfume, ratings, "Dura toda la noche");
+    saveReview(person("escribe"), perfume, ratings, "Dura toda la noche", true);
     for (let i = 0; i < 35; i++) saveReview(person(`puntua${i}`), perfume, ratings, "");
     const { reviews, count } = getReviews(perfume);
     expect(reviews.map((r) => r.username)).toEqual(["escribe"]);

@@ -10,6 +10,8 @@ export function percentParam(value: Value, fallback: number): number {
   return Number.isFinite(n) ? Math.min(95, Math.max(35, Math.round(n / 5) * 5)) : fallback;
 }
 
+export const pageParam = (value: Value): number => Math.min(500, Math.max(1, Math.trunc(Number(one(value) ?? 1)) || 1));
+
 /** Devuelve la ruta solo si es de este sitio: evita que ?volver= mande a otro. */
 export function safePath(value: unknown, fallback: string): string {
   if (typeof value !== "string" || !value.startsWith("/")) return fallback;
