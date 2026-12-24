@@ -26,7 +26,9 @@ const NEEDS_LOGIN: FormState = { error: "Entra a tu cuenta para continuar." };
 const MINUTE = 60_000;
 
 const credentials = z.object({
-  username: z.string().trim().regex(/^[\p{L}\p{N}_.-]{3,24}$/u, "El usuario lleva de 3 a 24 letras, números, puntos o guiones."),
+  username: z.string().trim()
+    .refine((name) => !name.includes("@"), "Aquí va tu nombre de usuario, no tu correo.")
+    .regex(/^[\p{L}\p{N}_.-]{3,24}$/u, "El usuario lleva de 3 a 24 letras, números, puntos o guiones, sin espacios."),
   password: z.string().min(8, "La contraseña necesita al menos 8 caracteres.").max(200, "La contraseña es demasiado larga."),
 });
 

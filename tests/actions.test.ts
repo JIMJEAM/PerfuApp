@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { moderateReview, moderateVideo, review } from "../src/app/actions.ts";
+import { enter, moderateReview, moderateVideo, review } from "../src/app/actions.ts";
 import type { SessionUser } from "../src/server/auth.ts";
 import { getPerfume } from "../src/server/catalog.ts";
 import { getReviews, ownReview, saveReview } from "../src/server/community.ts";
@@ -31,6 +31,12 @@ const form = (fields: Record<string, string>) => {
 };
 const RATINGS = { scent: 8, longevity: 6, sillage: 4, value: 10 };
 const scores = { scent: "8", longevity: "6", sillage: "4", value: "10" };
+
+it("si alguien escribe su correo como usuario, se le dice que no va ahí", async () => {
+  const error = async (username: string) => (await enter({}, form({ username, password: "clave-de-prueba" }))).error;
+  expect(await error("ana@example.com")).toBe("Aquí va tu nombre de usuario, no tu correo.");
+  expect(await error("ana lópez")).toMatch(/sin espacios/);
+});
 
 describe("acciones de moderar", () => {
   it("solo las hace quien modera", async () => {

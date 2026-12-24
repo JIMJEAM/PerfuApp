@@ -30,6 +30,11 @@ export function EnterForm({ next }: { next: string }) {
   const [creating, setCreating] = useState(false);
   // React vacía el formulario tras cada envío; así el usuario no se pierde al fallar la contraseña.
   const [username, setUsername] = useState("");
+  const switchMode = () => {
+    setCreating(!creating);
+    // Chrome suele rellenar el correo, que nunca vale: el usuario se ve en público.
+    if (username.includes("@")) setUsername("");
+  };
   return (
     <form action={action} className="stack narrow">
       <h1>{creating ? "Crear cuenta" : "Entrar"}</h1>
@@ -41,6 +46,7 @@ export function EnterForm({ next }: { next: string }) {
           name="username" autoComplete="username" required minLength={3} maxLength={24}
           value={username} onChange={(e) => setUsername(e.target.value)}
         />
+        {creating && <span className="muted">No uses tu correo: este nombre se ve en público junto a tus reseñas.</span>}
       </label>
       <label className="field">
         <span className="field-label">Contraseña</span>
@@ -52,7 +58,7 @@ export function EnterForm({ next }: { next: string }) {
       </label>
       <button className="primary" disabled={pending}>{creating ? "Crear cuenta" : "Entrar"}</button>
       <Result state={state} />
-      <button type="button" className="link" onClick={() => setCreating(!creating)}>
+      <button type="button" className="link" onClick={switchMode}>
         {creating ? "Ya tengo cuenta" : "Crear una cuenta nueva"}
       </button>
     </form>
