@@ -117,7 +117,7 @@ function Answer({ candidates, read, missing }: PhotoAnswer) {
       En la etiqueta se lee «{read}». <Link href={`/perfumes?q=${encodeURIComponent(read)}`}>Buscarlo por ese texto</Link>
     </p>
   );
-  const unlisted = missing && <p>En la foto se lee «{missing}». Todavía no está en el catálogo.</p>;
+  const unlisted = missing && <p>En la foto parece leerse «{missing}», que todavía no está en el catálogo.</p>;
   if (!first) {
     if (unlisted) return unlisted;
     return (

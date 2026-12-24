@@ -37,11 +37,11 @@ Con `OPENROUTER_API_KEY`, un modelo de visión más grande lee el frasco o la ca
 
 - **Modelos.** `qwen/qwen3-vl-235b-a22b-instruct` y, si no responde, `qwen/qwen3-vl-30b-a3b-instruct`. Qwen VL Plus ya no está en OpenRouter (comprobado el 24 de diciembre de 2026). Para usar otros, ponlos en `OPENROUTER_MODEL` separados por comas; tienen que aceptar imágenes y respuestas con esquema (*structured outputs*).
 - **Cuánto se le cree.** Hasta 90 % si el nombre está en el texto que leyó en el empaque. Si no, hasta 60 %, que no basta para decir «Es este»: puede ser una suposición.
-- **Lo que no está en el catálogo.** Si leyó un nombre que la app no tiene, lo dice: «En la foto se lee «Vibrant Leather, de Zara». Todavía no está en el catálogo».
+- **Lo que no está en el catálogo.** Si leyó un nombre que la app no tiene, lo dice: «En la foto parece leerse «Vibrant Leather, de Zara», que todavía no está en el catálogo». No lo afirma: a veces el modelo cree leer un nombre que no se ve.
 - **Privacidad.** La foto se envía reducida a 1280 px y sin datos ocultos, como el lugar donde se tomó, y solo a proveedores que no la guardan ni entrenan con ella. La página `/foto` avisa del envío.
 - **Gasto.** Unos 0,0005 dólares por foto según las tarifas publicadas. Hay un tope de 200 fotos al día entre todos (`OPENROUTER_DAILY_LIMIT`) y de 40 por conexión. Pon además un límite de gasto a la clave en OpenRouter.
 
-Falta medir cuánto mejora: se escribió sin una clave, contra un servidor de prueba.
+Medido en el sitio publicado el 24 de diciembre de 2026, con las 24 fotos de la prueba de abajo en las que el modelo local no pone primero el perfume correcto (comprimidas al 95 %): con el respaldo acierta 21 a la primera y dice «Es este» en 14, todas bien. Casi todas tardaron entre 2 y 7 segundos; dos, 12 y 15. Las demás fotos no se repitieron con el respaldo.
 
 ## Cuánto acierta el modelo local
 

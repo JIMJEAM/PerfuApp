@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkCredentials, createSession, destroySession, registerUser, userForToken } from "../src/server/auth.ts";
 import { getPerfume } from "../src/server/catalog.ts";
 import { collectionStatus, getCollection, getReviews, ownReview, saveReview, setCollection } from "../src/server/community.ts";
@@ -108,5 +108,23 @@ describe("límite de intentos", () => {
     expect(tries).toEqual([true, true, false]);
     expect(allow("otra", 2, 1000, 5000)).toBe(true);
     expect(allow("prueba", 2, 1000, 6000)).toBe(true);
+  });
+
+  it("el registro dice una sola vez, y a medias, qué dirección se usa", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const first = async (...chains: string[]) => {
+      vi.resetModules();
+      log.mockClear();
+      const fresh = await import("../src/server/rate-limit.ts");
+      for (const chain of chains) fresh.clientIp(new Headers({ "x-forwarded-for": chain }), { NODE_ENV: "test" });
+      return log.mock.calls.map(([line]) => line);
+    };
+    expect(await first("1.1.1.1, 9.8.7.6", "5.5.5.5")).toEqual(["[red] X-Forwarded-For trae 2; se usa 9.8.x.x"]);
+    expect(await first("2001:db8:1:2:aaaa::1")).toEqual(["[red] X-Forwarded-For trae 1; se usa 2001:db8:…"]);
+    // Lo que inventa quien entra no llega al registro, aunque tenga forma de dirección.
+    for (const text of ["cualquier texto", "5512345678.19900101.1.1", "aaaaaaaa:b:c/64", "9.8.7.6/64"])
+      expect(await first(text)).toEqual(["[red] X-Forwarded-For trae 1; se usa una que no es válida"]);
+    expect(await first("")).toEqual(["[red] No llega X-Forwarded-For: todos cuentan como una sola conexión"]);
+    log.mockRestore();
   });
 });
