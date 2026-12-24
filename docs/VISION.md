@@ -16,13 +16,20 @@ Mira solo las fotos nuevas y las suma a ese archivo. Si se corta, continúa dond
 
 ## Cómo decide
 
-1. El navegador reduce la foto a 1600 px. La ruta `POST /api/vision/identify` acepta JPG, PNG o WebP de hasta 6 MB, 15 fotos cada 10 minutos por IP, y mira los primeros bytes del archivo, no lo que diga ser.
+1. El navegador reduce la foto a 1600 px. La ruta `POST /api/vision/identify` acepta JPG, PNG o WebP de hasta 6 MB y 25 megapíxeles, 15 fotos cada 10 minutos por IP, y mira los primeros bytes del archivo, no lo que diga ser. Analiza dos a la vez; hasta seis esperan su turno y a las demás se les pide volver a intentar, sin contarles el intento. Mientras una espera la respuesta de OpenRouter, pasa la siguiente.
 2. **Forma.** El modelo DINOv2-small (Apache 2.0) resume la foto en 384 números y se comparan con los de cada foto del catálogo.
 3. **Color.** Distingue frascos iguales de una misma línea, como los Odyssey.
-4. **Etiqueta.** Tesseract lee el texto. Si no entiende nada, lo intenta con letras más grandes y con la foto girada, para las cajas con el nombre en vertical.
+4. **Etiqueta.** Tesseract lee el texto. Si no entiende nada, lo intenta con letras más grandes y con la foto girada, para las cajas con el nombre en vertical. Si en 8 segundos no termina, sigue sin la etiqueta.
 5. Las pistas se suman en `src/server/vision/match.ts`. Si la foto y la etiqueta señalan el mismo perfume, sube por encima de cualquiera de las dos.
 
-Dice «Es este» solo con 70 puntos o más y 10 de ventaja sobre el segundo. Si no, enseña «Lo más parecido», con hasta cinco frascos. Nunca muestra un perfume que no esté en el catálogo.
+Dice «Es este» solo si se cumple todo esto:
+
+- Tiene 70 puntos o más, y 10 de ventaja sobre el segundo o el nombre idéntico.
+- Lo leído no nombra nada que la ficha no tenga: «Asad Bourbon» no es «Asad», ni «Phantom Parfum» es «Phantom». Lo que dice cualquier empaque no cuenta, como «New York», «Private Blend» o «Made in UAE».
+- A lo leído no le falta nada del nombre: «Scandal» no es «Scandal Pour Homme». Si solo se leyó la etiqueta, puede faltar una parte cuando el frasco también se parece.
+- La casa, si se leyó, es la misma. Valen las iniciales, como «YSL».
+
+Si no, enseña «Lo más parecido», con hasta cinco frascos. Nunca muestra un perfume que no esté en el catálogo.
 
 ## El respaldo: OpenRouter
 
@@ -42,11 +49,13 @@ Medido el 24 de diciembre de 2026 con 76 fotos que usuarios subieron a [Open Bea
 
 | | |
 | --- | --- |
-| Acierta a la primera | 55 de 76 |
+| Acierta a la primera | 56 de 76 |
 | Está entre los cinco que enseña | 58 de 76 |
-| Dice «Es este» | 26 veces, todas bien |
+| Dice «Es este» | 25 veces, todas bien |
 
-Con 24 fotos de champús, jabones y cremas nunca dijo «Es este»; en 17 respondió que no se parece a nada.
+Con 24 fotos de champús, jabones y cremas nunca dijo «Es este»; en 15 respondió que no se parece a nada.
+
+Comprimidas como las manda el navegador: 54, 59 y 25, también sin ningún error.
 
 Los umbrales se ajustaron con esas mismas fotos, así que con otras puede ir algo peor. Falla sobre todo con cajas solas, porque el catálogo tiene fotos de frascos y ahí depende de leer la etiqueta: para eso está el respaldo. También con los 69 perfumes sin foto. SigLIP 2, cuatro veces más grande, acertó 50 en la misma prueba.
 
@@ -57,7 +66,7 @@ Los umbrales se ajustaron con esas mismas fotos, así que con otras puede ir alg
 | Valor | Qué hace |
 | --- | --- |
 | sin definir | El modelo local cuando ya se descargó |
-| `local` | Lo mismo, pero da error si falta el modelo |
+| `local` | Lo mismo |
 | `openrouter` | Solo OpenRouter: para servidores con poca memoria |
 | `http` | Un servicio propio o ajeno |
 | `no` | Apagada, también el respaldo |
@@ -74,7 +83,7 @@ VISION_ENDPOINT=http://localhost:8080/identificar
 VISION_TOKEN=opcional
 ```
 
-La app envía la imagen como cuerpo, con su `Content-Type` y `Authorization: Bearer …` si hay token, y espera hasta 20 segundos. El servicio responde:
+La app envía la imagen como cuerpo, en PNG de hasta 1600 px y sin datos ocultos, con su `Content-Type` y `Authorization: Bearer …` si hay token, y espera hasta 20 segundos. El servicio responde:
 
 ```json
 { "guesses": [{ "house": "Lattafa", "name": "Asad", "confidence": 0.9 }] }

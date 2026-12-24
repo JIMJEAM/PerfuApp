@@ -1,8 +1,11 @@
-/** Suficiente para la foto de cualquier móvil, sin dejar que un archivo pequeño se convierta en una imagen enorme. */
-export const MAX_PIXELS = 50_000_000;
+/** El navegador las manda de 1600 px. Esto deja pasar las de un móvil de 24 MP, pero no un archivo pequeño que se vuelve enorme al abrirlo. */
+export const MAX_PIXELS = 25_000_000;
 
 /** El archivo dice ser una foto pero no se puede abrir. */
 export class UnreadableImageError extends Error {}
+
+/** Ya se gastaron las fotos de hoy. */
+export class LimitError extends Error {}
 
 /** Lo que un modelo de visión cree ver en la foto. Todo es opcional salvo que haya algo. */
 export interface VisionGuess {

@@ -49,6 +49,27 @@ describe("búsqueda", () => {
     ["9pm", "afnan-9pm"],
     ["9 pm", "afnan-9pm"],
     ["club de nuit intens", "armaf-club-de-nuit-intense-man"],
+    ["khamrah de lattafa", "lattafa-khamrah"],
+    ["yara de lattafa", "lattafa-yara"],
+    ["perfume asad de lattafa para hombre", "lattafa-asad"],
+    ["dupe de aventus", "creed-aventus"],
+    ["sauvage 100 ml", "dior-sauvage"],
+    ["kamrah de latafa", "lattafa-khamrah"],
+    ["la nuit", "yves-saint-laurent-la-nuit-de-lhomme"],
+    ["bade'e al oud", "lattafa-badee-al-oud-oud-for-glory"],
+    ["bade’e al oud", "lattafa-badee-al-oud-oud-for-glory"],
+    ["lemale", "jean-paul-gaultier-le-male-le-parfum"],
+    ["clubdenuit", "armaf-club-de-nuit-intense-man"],
+    ["y", "yves-saint-laurent-y-eau-de-parfum"],
+    ["y de ysl", "yves-saint-laurent-y-eau-de-parfum"],
+    ["y edp", "yves-saint-laurent-y-eau-de-parfum"],
+    ["libre ysl", "yves-saint-laurent-libre"],
+    ["eau sauvage dior", "dior-eau-sauvage"],
+    ["sauvage de dior", "dior-sauvage"],
+    ["fakhar de lattafa", "lattafa-fakhar"],
+    ["yara el", "lattafa-yara-elixir"],
+    ["9 pm el", "afnan-9-pm-elixir"],
+    ["khamrah d", "lattafa-khamrah-dukhan"],
   ])("«%s» da primero %s", (q, slug) => {
     expect(slugs({ q })[0]).toBe(slug);
   });
@@ -57,6 +78,26 @@ describe("búsqueda", () => {
     expect(searchPerfumes({ q: "oddysey" }).corrected).toBe("odyssey");
     expect(searchPerfumes({ q: "odyssey" }).corrected).toBeNull();
     expect(searchPerfumes({ q: "xqzwvk" })).toMatchObject({ total: 0 });
+    expect(searchPerfumes({ q: "kamrah de latafa" }).corrected).toBe("khamrah de lattafa");
+    expect(searchPerfumes({ q: "khamrah de lattafa" }).corrected).toBeNull();
+    expect(searchPerfumes({ q: "Luna Penhaligon's" })).toMatchObject({ total: 1, corrected: null });
+  });
+
+  it.each(["zz", "jadore"])("no convierte «%s» en algo que no tiene que ver", (q) => {
+    expect(searchPerfumes({ q })).toMatchObject({ total: 0, corrected: null });
+  });
+
+  it("una frase con lo que une las palabras encuentra lo mismo que sin ello", () => {
+    expect(slugs({ q: "perfume de vainilla" })).toEqual(slugs({ q: "vainilla" }));
+    expect(slugs({ q: "bade'e al oud" })).toHaveLength(slugs({ q: "badee al oud" }).length);
+  });
+
+  it("combina lo escrito con los filtros sin perder el orden", () => {
+    const all = slugs({ q: "oud" });
+    const arab = slugs({ q: "oud", origin: "arabe" });
+    expect(arab.length).toBeGreaterThan(10);
+    expect(arab.length).toBeLessThan(searchPerfumes({ q: "oud" }).total);
+    expect(all.filter((s) => arab.includes(s))).toEqual(arab.filter((s) => all.includes(s)));
   });
 
   it("encuentra notas en español y en inglés", () => {

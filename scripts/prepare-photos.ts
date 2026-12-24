@@ -1,5 +1,5 @@
 import { photoAt } from "../src/core/photo-url.ts";
-import { databasePath, openDatabase } from "../src/server/db.ts";
+import { catalogChanged, databasePath, openDatabase } from "../src/server/db.ts";
 import { downloadModel, MODEL, toBlob } from "../src/server/vision/fingerprint.ts";
 import { loadFingerprints, saveFingerprints } from "../src/server/vision/gallery.ts";
 import { catalogFingerprint } from "../src/server/vision/look.ts";
@@ -49,6 +49,7 @@ await Promise.all(
   }),
 );
 saveFingerprints(db);
+catalogChanged(db);
 db.close();
 if (failed.length > 0) console.log(`No se pudieron mirar ${failed.length}; se intentará la próxima vez:\n${failed.slice(0, 10).join("\n")}`);
 console.log("Búsqueda por foto lista.");

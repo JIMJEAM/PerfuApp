@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
-import { getDb, rememberUntilChange, transaction } from "../db.ts";
-import { dot, type Fingerprint, fromBlob, MODEL, unit } from "./fingerprint.ts";
+import { catalogChanged, getDb, rememberCatalog, transaction } from "../db.ts";
+import { BLOB_SIZE, dot, type Fingerprint, fromBlob, MODEL, unit } from "./fingerprint.ts";
 
 /** Cuánto sube o baja el parecido por el color, y qué parecido de color ni suma ni resta. */
 const COLOR_WEIGHT = 0.3;
@@ -19,11 +19,12 @@ const minus = (a: Float32Array, b: Float32Array) => a.map((x, i) => x - b[i]!);
  * distingue un frasco de otro, y sin restarlo unas pocas fotos se parecen a cualquier cosa.
  */
 const gallery = () =>
-  rememberUntilChange("huellas", (): Gallery => {
+  rememberCatalog("huellas", (): Gallery => {
     const rows = getDb()
       .prepare(
         `SELECT p.slug, v.vector FROM photo_vectors v
-         JOIN perfume_photos f ON f.url = v.url JOIN perfumes p ON p.id = f.perfume_id WHERE v.model = ?`,
+         JOIN perfume_photos f ON f.url = v.url JOIN perfumes p ON p.id = f.perfume_id
+         WHERE v.model = ? AND length(v.vector) = ${BLOB_SIZE}`,
       )
       .all(MODEL.id) as { slug: string; vector: Uint8Array }[];
     const photos = rows.map((r) => ({ slug: r.slug, ...fromBlob(r.vector) }));
@@ -37,10 +38,15 @@ const gallery = () =>
  * servidor.
  */
 const FILE = new URL("../../../data/photo-fingerprints.json", import.meta.url);
+interface Fingerprints {
+  model: string;
+  /** Dirección de la foto → su huella, en base64. */
+  photos: Record<string, string>;
+}
+const readFingerprints = () => JSON.parse(readFileSync(FILE, "utf8")) as Fingerprints;
 
 /** Pasa a la base las huellas del archivo que le falten y quita las que ya no sirven. */
-export function loadFingerprints(db: DatabaseSync): void {
-  const { model, photos } = JSON.parse(readFileSync(FILE, "utf8")) as { model: string; photos: Record<string, string> };
+export function loadFingerprints(db: DatabaseSync, { model, photos } = readFingerprints()): void {
   transaction(db, () => {
     db.prepare("DELETE FROM photo_vectors WHERE model <> ? OR url NOT IN (SELECT url FROM perfume_photos)").run(MODEL.id);
     if (model !== MODEL.id) return;
@@ -48,6 +54,7 @@ export function loadFingerprints(db: DatabaseSync): void {
       "INSERT OR IGNORE INTO photo_vectors (model, url, vector) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM perfume_photos WHERE url = ?2)",
     );
     for (const [url, vector] of Object.entries(photos)) add.run(model, url, Buffer.from(vector, "base64"));
+    catalogChanged(db);
   });
 }
 

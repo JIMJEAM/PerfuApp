@@ -16,6 +16,7 @@ export const MODEL = {
 export const LIGHTS = 4;
 export const HUES = 9;
 export const COLOR_SIZE = LIGHTS * HUES * HUES;
+export const BLOB_SIZE = MODEL.size + COLOR_SIZE;
 /** Junto a la base de datos, que es lo que sobrevive a un despliegue. */
 export const modelPath = () => resolve(/* turbopackIgnore: true */ dirname(databasePath()), "models", MODEL.file);
 
@@ -59,7 +60,7 @@ function toBytes(vector: Float32Array): Int8Array {
 /** Una huella tal como se guarda: un byte por número. */
 export const toBlob = ({ shape, color }: Fingerprint) => new Uint8Array(Int8Array.of(...toBytes(shape), ...toBytes(color)).buffer);
 export function fromBlob(blob: Uint8Array): Fingerprint {
-  if (blob.length !== MODEL.size + COLOR_SIZE) throw new Error("Huella de otro modelo: ejecuta npm run fotos:preparar");
+  if (blob.length !== BLOB_SIZE) throw new Error("Huella de otro modelo: ejecuta npm run fotos:preparar");
   const numbers = Float32Array.from(new Int8Array(blob.buffer, blob.byteOffset, blob.length));
   return { shape: unit(numbers.slice(0, MODEL.size)), color: unit(numbers.slice(MODEL.size)) };
 }

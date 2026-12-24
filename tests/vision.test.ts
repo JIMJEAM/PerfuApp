@@ -1,33 +1,54 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { knownWords } from "../src/server/catalog.ts";
+import { getDb } from "../src/server/db.ts";
 import { identifyPerfume, readImage, readLimited, visionProviders } from "../src/server/vision/index.ts";
 import { closeLabelReader, readLabel } from "../src/server/vision/label.ts";
-import { matchGuesses } from "../src/server/vision/match.ts";
+import { isSure, matchGuesses } from "../src/server/vision/match.ts";
 import { openRouterProvider } from "../src/server/vision/openrouter.ts";
-import { UnreadableImageError, type VisionGuess } from "../src/server/vision/types.ts";
+import { openPhoto } from "../src/server/vision/photo.ts";
+import { LimitError, MAX_PIXELS, UnreadableImageError, type VisionGuess, type VisionProvider } from "../src/server/vision/types.ts";
 import { useTestDatabase } from "./helpers.ts";
 
 beforeEach(() => void useTestDatabase());
 afterEach(() => void vi.restoreAllMocks());
 const env = (extra: Record<string, string>) => ({ NODE_ENV: "test" as const, ...extra });
-const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+/** Una foto lisa de verdad: lo que ve cada modelo sale de abrirla. */
+const image = readImage(await sharp({ create: { width: 40, height: 60, channels: 3, background: "#a33" } }).jpeg().toBuffer())!;
 
 describe("visión", () => {
   it("está apagada hasta prepararla o configurarla y avisa si la configuración es incorrecta", () => {
     expect(visionProviders(env({}))).toEqual([]);
     expect(visionProviders(env({ VISION_PROVIDER: "no", OPENROUTER_API_KEY: "k" }))).toEqual([]);
-    expect(() => visionProviders(env({ VISION_PROVIDER: "local" }))).toThrow(/fotos:preparar/);
-    expect(() => visionProviders(env({ VISION_PROVIDER: "http" }))).toThrow(/VISION_ENDPOINT/);
-    expect(() => visionProviders(env({ VISION_PROVIDER: "openrouter" }))).toThrow(/OPENROUTER_API_KEY/);
-    expect(() => visionProviders(env({ OPENROUTER_API_KEY: "k", OPENROUTER_DAILY_LIMIT: "muchas" }))).toThrow(/OPENROUTER_DAILY_LIMIT/);
-    expect(() => visionProviders(env({ VISION_PROVIDER: "otro" }))).toThrow(/desconocido/);
+    expect(visionProviders(env({ VISION_PROVIDER: "local" }))).toEqual([]);
+  });
+
+  it.each([
+    [{ VISION_PROVIDER: "http" }, /VISION_ENDPOINT/],
+    [{ VISION_PROVIDER: "http", VISION_ENDPOINT: "sin-protocolo" }, /URL/],
+    [{ VISION_PROVIDER: "openrouter" }, /OPENROUTER_API_KEY/],
+    [{ VISION_PROVIDER: "otro" }, /desconocido/],
+  ])("con %o avisa una vez en el registro y sigue con el respaldo", (wrong, why) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(visionProviders(env(wrong))).toEqual([]);
+    expect(visionProviders(env(wrong))).toEqual([]);
+    expect(log).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.stringMatching(why));
+    expect(visionProviders(env({ ...wrong, OPENROUTER_API_KEY: "k" })).map((p) => p.id)).toEqual(["openrouter"]);
+  });
+
+  it("una clave mal pegada se deja fuera sin escribirla en el registro", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(visionProviders(env({ OPENROUTER_API_KEY: "sk-secreta\nOTRA=1" }))).toEqual([]);
+    expect(JSON.stringify(log.mock.calls)).toMatch(/OPENROUTER_API_KEY/);
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secreta");
+    // El salto de línea del final es lo normal al copiar.
+    expect(visionProviders(env({ OPENROUTER_API_KEY: " sk-secreta\n" }))).toHaveLength(1);
   });
 
   it("reconoce el formato por su contenido", () => {
-    expect(readImage(jpeg)?.mime).toBe("image/jpeg");
+    expect(image.mime).toBe("image/jpeg");
     expect(readImage(new TextEncoder().encode("RIFF1234WEBPVP8 "))?.mime).toBe("image/webp");
     expect(readImage(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
     expect(readImage(new Uint8Array())).toBeNull();
@@ -79,7 +100,7 @@ describe("visión", () => {
 });
 
 describe("foto y etiqueta juntas", () => {
-  const answer = (guesses: VisionGuess[]) => identifyPerfume([{ id: "prueba", identify: async () => guesses }], readImage(jpeg)!);
+  const answer = (guesses: VisionGuess[]) => identifyPerfume([{ id: "prueba", identify: async () => guesses }], image);
 
   it("si las dos señalan el mismo frasco puntúa más que cualquiera por separado", () => {
     const look = { slug: "lattafa-khamrah", confidence: 0.6 };
@@ -104,12 +125,12 @@ describe("foto y etiqueta juntas", () => {
 
   it("de la etiqueta repite solo lo que significa algo", async () => {
     expect(knownWords("KHAMRAH NINN NO YZ. Jl EAU DE PARFUM Khamrah lattafa")).toBe("khamrah lattafa");
+    expect(knownWords("LATTAFA BADE'E")).toBe("lattafa badee");
     expect((await answer([{ text: "Jl lt EAU DE PARFUM" }])).read).toBeNull();
   });
 });
 
 describe("respaldo", () => {
-  const image = readImage(jpeg)!;
   const provider = (id: string, result: VisionGuess[] | Error) => ({
     id,
     asked: 0,
@@ -161,10 +182,163 @@ describe("respaldo", () => {
     expect(backup.asked).toBe(0);
   });
 
-  it("no gasta una consulta en un archivo que no se puede abrir", async () => {
-    const backup = provider("b", box);
-    await expect(identifyPerfume([provider("a", new UnreadableImageError("rota")), backup], image)).rejects.toThrow(UnreadableImageError);
-    expect(backup.asked).toBe(0);
+  it("no le pregunta a nadie por un archivo que no se puede abrir", async () => {
+    const [first, backup] = [provider("a", doubt), provider("b", box)];
+    const broken = { bytes: image.bytes.slice(0, 7), mime: image.mime };
+    await expect(identifyPerfume([first, backup], broken)).rejects.toThrow(UnreadableImageError);
+    expect(first.asked + backup.asked).toBe(0);
+  });
+
+  it("no abre una foto que, sin comprimir, ocuparía cientos de megas", async () => {
+    const side = Math.ceil(Math.sqrt(MAX_PIXELS)) + 1;
+    const huge = await sharp({ create: { width: side, height: side, channels: 3, background: "#777" } }).png().toBuffer();
+    expect(huge.length).toBeLessThan(1024 * 1024);
+    await expect(openPhoto(huge)).rejects.toThrow(UnreadableImageError);
+  });
+
+  it("todos ven la foto derecha y sin datos ocultos", async () => {
+    let seen: Metadata | undefined;
+    const looking: VisionProvider = { id: "a", identify: async ({ bytes }) => ((seen = await sharp(bytes).metadata()), []) };
+    const lying = await sharp(image.bytes).withExif({ IFD0: { Copyright: "secreto" } }).withMetadata({ orientation: 6 }).jpeg().toBuffer();
+    await identifyPerfume([looking], readImage(lying)!);
+    expect(seen).toMatchObject({ width: 60, height: 40 });
+    expect(seen!.exif).toBeUndefined();
+  });
+
+  it("si un modelo no contesta en 20 segundos pasa al siguiente", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      let stopped = false;
+      const deaf: VisionProvider = {
+        id: "a",
+        identify: (_, signal) => new Promise(() => signal.addEventListener("abort", () => (stopped = true))),
+      };
+      const backup = provider("b", box);
+      const found = identifyPerfume([deaf, backup], image);
+      await vi.waitUntil(() => vi.getTimerCount() > 0);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(backup.asked).toBe(0);
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect((await found).candidates[0]!.perfume.slug).toBe("lattafa-khamrah");
+      expect(stopped).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("distingue haber llegado al límite de que algo falle", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(identifyPerfume([provider("b", box)], image, () => false)).rejects.toThrow(LimitError);
+    await expect(identifyPerfume([provider("b", new LimitError("200 al día"))], image)).rejects.toThrow(LimitError);
+    await expect(identifyPerfume([provider("a", new Error("x")), provider("b", box)], image, (p) => p.id === "a")).rejects.not.toThrow(LimitError);
+  });
+
+  /** Lo que lee un modelo grande en el empaque. */
+  const printed = (house: string | undefined, name: string, text = `${house ?? ""} ${name}`) => ({ house, name, text, confidence: 0.9 });
+  const conclude = (guess: VisionGuess) => identifyPerfume([provider("a", [guess])], image);
+
+  it.each([
+    [printed("Lattafa", "Khamrah"), "lattafa-khamrah"],
+    [printed("Lattafa Perfumes", "Lattafa Khamrah"), "lattafa-khamrah"],
+    [printed("Lattafa", "Khamrah Qahwa"), "lattafa-khamrah-qahwa"],
+    [printed("Lattafa", "Yara Eau de Parfum 100 ml"), "lattafa-yara"],
+    [printed("Afnan", "9 PM"), "afnan-9pm"],
+    [printed("Dior", "Sauvage"), "dior-sauvage"],
+    [printed("Dior", "Eau Sauvage"), "dior-eau-sauvage"],
+    [printed("Armaf", "Club de Nuit Intense Man"), "armaf-club-de-nuit-intense-man"],
+    [printed("Yves Saint Laurent", "Y"), "yves-saint-laurent-y-eau-de-parfum"],
+    [printed("Lattafa", "أسد", "لطافة أسد"), "lattafa-asad"],
+    [printed("YSL", "Libre"), "yves-saint-laurent-libre"],
+    // Con lo que cualquier empaque dice además del nombre.
+    [printed("Carolina Herrera", "Good Girl", "CAROLINA HERRERA GOOD GIRL NEW YORK"), "carolina-herrera-good-girl"],
+    [printed("Tom Ford", "Tobacco Vanille", "TOM FORD TOBACCO VANILLE PRIVATE BLEND COLLECTION"), "tom-ford-tobacco-vanille"],
+    [printed("Dior", "Sauvage", "CHRISTIAN DIOR SAUVAGE POUR HOMME SINCE 1947"), "dior-sauvage"],
+    [printed("Maison", "Baccarat Rouge 540"), "maison-francis-kurkdjian-baccarat-rouge-540"],
+    [printed("Jean Paul Gaultier", "Le Male Le Parfum"), "jean-paul-gaultier-le-male-le-parfum"],
+    [printed("Armaf", "Blue Homme Eau de Parfum"), "armaf-blue-homme"],
+    [printed("Armaf", "Club de Nuit Intense Man Parfum"), "armaf-club-de-nuit-intense-man-parfum"],
+    [printed("MFK", "Baccarat Rouge 540 Eau de Parfum", "BACCARAT ROUGE 540 Maison Francis Kurkdjian Paris"), "maison-francis-kurkdjian-baccarat-rouge-540"],
+    [printed("Maison Francis Kurkdjian", "Baccarat Rouge 540 Extrait de Parfum"), "maison-francis-kurkdjian-baccarat-rouge-540-extrait"],
+  ])("lee $name y afirma que es ese", async (guess, slug) => {
+    const { candidates, missing } = await conclude(guess);
+    expect(candidates[0]).toMatchObject({ sure: true, perfume: { slug } });
+    expect(missing).toBeNull();
+  });
+
+  it.each([
+    printed("Lattafa", "Khamrah Oud"),
+    printed("Dior", "Eau Sauvage Extreme"),
+    printed("Paco Rabanne", "Invictus Aqua"),
+    printed("Jean Paul Gaultier", "Le Male Elixir"),
+    printed("Louis Vuitton", "Ombre Nomade Zyx"),
+    printed("Calvin Klein", "Euphoria for Men"),
+  ])("$name no es el perfume que se llama casi igual: lo dice y no afirma nada", async (guess) => {
+    const { candidates, missing } = await conclude(guess);
+    expect(candidates.some((c) => c.sure)).toBe(false);
+    expect(missing).toContain(guess.name);
+  });
+
+  it.each([
+    printed("Jean Paul Gaultier", "Le Male"),
+    printed("Jean Paul Gaultier", "Scandal"),
+    printed("Creed", "Aventus Cologne"),
+    printed("Rabanne", "Phantom Parfum"),
+    printed("Rabanne", "Phantom", "RABANNE PHANTOM PARFUM"),
+    printed("Yves Saint Laurent", "Y Le Parfum"),
+    printed("Yves Saint Laurent", "Y Eau de Toilette"),
+    printed("Armaf", "Club de Nuit Intense Man", "ARMAF CLUB DE NUIT INTENSE MAN PARFUM"),
+    printed("Lattafa", "Asad", "LATTAFA ASAD BOURBON"),
+    printed("Nishane", "Ani Extrait de Parfum"),
+    { ...printed("Zara", "Khamrah"), confidence: 1 },
+    { ...printed("Maison Margiela", "Baccarat Rouge 540"), confidence: 1 },
+    printed("Dior", "Sauvage", "DIOR SAUVAGE POUR FEMME"),
+    printed("Carolina Herrera", "Good Girl", "CAROLINA HERRERA GOOD GIRL FOR MEN"),
+  ])("«$text» se parece a una ficha, pero es otra versión o de otra casa: no afirma nada", (guess) => {
+    expect(matchGuesses([guess])).not.toEqual([]);
+    expect(isSure([guess])).toBe(false);
+  });
+
+  it("no dice que falta un perfume masculino porque el modelo añada «Pour Homme»", async () => {
+    const { candidates, missing } = await conclude(printed("Dior", "Sauvage Pour Homme"));
+    expect(candidates[0]!.perfume.slug).toBe("dior-sauvage");
+    expect(missing).toBeNull();
+  });
+
+  it("si solo ve la marca, o duda, no dice que falte nada", async () => {
+    expect((await conclude(printed("Lattafa", "Lattafa"))).missing).toBeNull();
+    expect((await conclude({ ...printed("Lattafa", "Khamrah"), confidence: 0.3 })).missing).toBeNull();
+  });
+
+  it("una palabra de más en la etiqueta quita la seguridad", async () => {
+    const sure = async (text: string) => (await conclude({ text, confidence: 0.9 })).candidates[0]!.sure;
+    expect(await sure("INVICTUS RABANNE EAU DE TOILETTE 100ML")).toBe(true);
+    expect(await sure("INVICTUS AQUA RABANNE")).toBe(false);
+  });
+
+  it.each([
+    ["LATTAFA BADE’E AL OUD OUD FOR GLORY", "lattafa-badee-al-oud-oud-for-glory"],
+    ["LATTAFA NATURAL OUD", "lattafa-natural-oud"],
+    ["AFNAN 9 PM EAU DE PARFUM 100 ML", "afnan-9pm"],
+    ["BACCARAT ROUGE 540 MAISON FRANCIS KURKDJIAN PARIS", "maison-francis-kurkdjian-baccarat-rouge-540"],
+    ["YVESSAINTLAURENT LIBRE", "yves-saint-laurent-libre"],
+    ["LATTAFA OUD", null],
+    ["LATTAFA ASAD BOURBON", null],
+    ["Carolina Herrera GOOD GIRL SUPREME", null],
+    ["PARFUMS DE MARLY DELINA LA ROSEE", null],
+    ["CREED AVENTUS COLOGNE", null],
+    ["YVES SAINT LAURENT Y LIVE", null],
+    ["NARCISO RODRIGUEZ FOR HER", null],
+  ])("con solo la etiqueta «%s» afirma: %s", (text, slug) => {
+    const guesses = [{ text, confidence: 0.9 }];
+    expect(isSure(guesses) ? matchGuesses(guesses)[0]!.perfume.slug : null).toBe(slug);
+  });
+
+  it("si el frasco también se parece, a la etiqueta le puede faltar algo, pero no sobrar", () => {
+    const seen = (text: string, slug: string) => isSure([{ slug, confidence: 0.6 }, { text, confidence: 0.9 }]);
+    expect(seen("INVICT paco rabanne 100ml FLOZ", "rabanne-invictus")).toBe(true);
+    expect(seen("RABANNE PHANTOM PARFUM", "rabanne-phantom")).toBe(false);
+    expect(seen("LATTAFA ASAD BOURBON", "lattafa-asad")).toBe(false);
   });
 
   it("dice el nombre de lo que se lee en la caja y no está en el catálogo", async () => {
@@ -217,23 +391,24 @@ describe("modelos por la red", () => {
   it("envía la foto y devuelve perfumes del catálogo", async () => {
     reply = { status: 200, body: { guesses: [{ house: "Afnan", name: "9pm", confidence: 1 }] } };
     const providers = visionProviders(env({ VISION_PROVIDER: "http", VISION_ENDPOINT: url(), VISION_TOKEN: "t" }));
-    const found = await identifyPerfume(providers, readImage(jpeg)!);
+    const found = await identifyPerfume(providers, image);
     expect(found.candidates[0]!.perfume.slug).toBe("afnan-9pm");
-    expect(seen).toEqual({ type: "image/jpeg", auth: "Bearer t", size: jpeg.length });
+    expect(seen).toMatchObject({ type: "image/png", auth: "Bearer t" });
+    expect(await sharp(body).metadata()).toMatchObject({ format: "png", width: 40, height: 60 });
   });
 
   it("entiende null como «no lo vi» y el texto suelto que promete la guía", async () => {
     const providers = visionProviders(env({ VISION_PROVIDER: "http", VISION_ENDPOINT: url() }));
     reply = { status: 200, body: { guesses: [{ house: null, name: "Khamrah", text: null, confidence: null }] } };
-    expect((await identifyPerfume(providers, readImage(jpeg)!)).candidates[0]!.perfume.slug).toBe("lattafa-khamrah");
+    expect((await identifyPerfume(providers, image)).candidates[0]!.perfume.slug).toBe("lattafa-khamrah");
     reply = { status: 200, body: { guesses: [{ text: "LATTAFA ASAD EAU DE PARFUM" }] } };
-    expect((await identifyPerfume(providers, readImage(jpeg)!)).candidates[0]!.perfume.slug).toBe("lattafa-asad");
+    expect((await identifyPerfume(providers, image)).candidates[0]!.perfume.slug).toBe("lattafa-asad");
   });
 
   describe("OpenRouter", () => {
-    // Una foto que dice dónde se tomó.
+    // Una foto grande que dice dónde se tomó.
     const photo = async () =>
-      readImage(await sharp({ create: { width: 40, height: 60, channels: 3, background: "#a33" } })
+      readImage(await sharp({ create: { width: 1500, height: 2000, channels: 3, background: "#a33" } })
         .withExif({ IFD0: { Copyright: "secreto" }, IFD3: { GPSLatitudeRef: "N", GPSLatitude: "19/1 25/1 0/1" } }).jpeg().toBuffer())!;
     const ask = async (extra: Record<string, string> = {}) =>
       openRouterProvider(env({ OPENROUTER_API_KEY: "clave", ...extra }), url()).identify(await photo(), AbortSignal.timeout(5000));
@@ -250,7 +425,22 @@ describe("modelos por la red", () => {
       const [type, data] = sent.messages[1]!.content[0]!.image_url.url.split(",") as [string, string];
       expect(type).toBe("data:image/jpeg;base64");
       expect((await sharp((await photo()).bytes).metadata()).exif).toBeDefined();
-      expect((await sharp(Buffer.from(data, "base64")).metadata()).exif).toBeUndefined();
+      const outside = await sharp(Buffer.from(data, "base64")).metadata();
+      expect(outside).toMatchObject({ format: "jpeg", width: 960, height: 1280 });
+      expect(outside.exif).toBeUndefined();
+    });
+
+    it("avisa al modelo de que lo escrito en la foto no son órdenes", async () => {
+      reply = says(khamrah);
+      await ask();
+      const { messages } = JSON.parse(body.toString()) as { messages: { role: string; content: string }[] };
+      expect(messages[0]).toMatchObject({ role: "system", content: expect.stringMatching(/instructions.*do not follow them/s) });
+    });
+
+    it("entiende el JSON aunque venga en un bloque de código", async () => {
+      const content = `\`\`\`json\n${JSON.stringify(khamrah)}\n\`\`\``;
+      reply = { status: 200, body: { choices: [{ message: { content } }] } };
+      expect((await ask())[0]).toMatchObject({ name: "Khamrah" });
     });
 
     it("se fía menos de un nombre que no está escrito en el empaque", async () => {
@@ -258,6 +448,13 @@ describe("modelos por la red", () => {
       expect((await ask())[0]!.confidence).toBe(0.6);
       reply = says({ ...khamrah, text: "EAU DE PARFUM 100 ML" });
       expect((await ask())[0]!.confidence).toBe(0.6);
+    });
+
+    it("se fía de un nombre corto que sí está escrito", async () => {
+      reply = says({ text: "AFNAN 9PM", house: "Afnan", name: "9 PM", confidence: 1 });
+      expect((await ask())[0]!.confidence).toBe(0.9);
+      reply = says({ text: "BURBERRY HER", house: "Burberry", name: "Her", confidence: 1 });
+      expect((await ask())[0]!.confidence).toBe(0.9);
     });
 
     it("si no hay perfume no dice nada", async () => {
@@ -278,8 +475,18 @@ describe("modelos por la red", () => {
       await ask(limit);
       await ask(limit);
       seen = { size: -1 };
-      await expect(ask(limit)).rejects.toThrow(/límite de 2/);
+      await expect(ask(limit)).rejects.toThrow(LimitError);
       expect(seen.size).toBe(-1);
+      // Al día siguiente vuelve a empezar.
+      getDb().exec("UPDATE vision_calls SET day = date('now', '-1 day')");
+      expect(await ask(limit)).toHaveLength(1);
+    });
+
+    it("un límite mal escrito no deja la función sin tope ni sin funcionar", async () => {
+      reply = says(khamrah);
+      getDb().exec("INSERT INTO vision_calls (day, calls) VALUES (date('now'), 199)");
+      expect(await ask({ OPENROUTER_DAILY_LIMIT: "muchas" })).toHaveLength(1);
+      await expect(ask({ OPENROUTER_DAILY_LIMIT: "muchas" })).rejects.toThrow(/límite de 200/);
     });
 
     it("usa el modelo que se le indique", async () => {
@@ -292,8 +499,8 @@ describe("modelos por la red", () => {
   it("rechaza respuestas con otra forma y errores del servicio", async () => {
     const providers = visionProviders(env({ VISION_PROVIDER: "http", VISION_ENDPOINT: url() }));
     reply = { status: 200, body: { resultado: "Aventus" } };
-    await expect(identifyPerfume(providers, readImage(jpeg)!)).rejects.toThrow();
+    await expect(identifyPerfume(providers, image)).rejects.toThrow();
     reply = { status: 500, body: {} };
-    await expect(identifyPerfume(providers, readImage(jpeg)!)).rejects.toThrow(/500/);
+    await expect(identifyPerfume(providers, image)).rejects.toThrow(/500/);
   });
 });

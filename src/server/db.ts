@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -146,9 +147,26 @@ const MIGRATIONS = [
 export function openDatabase(path: string): DatabaseSync {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  // Durante un despliegue la abren dos versiones a la vez, y la nueva tarda unos segundos en cargar el catálogo.
+  db.exec("PRAGMA busy_timeout = 30000; PRAGMA foreign_keys = ON;");
+  useWal(db);
   migrate(db);
   return db;
+}
+
+const SQLITE_BUSY = 5;
+
+/** Pasar a WAL no espera su turno aunque haya `busy_timeout`: si otra versión está abriendo la base, se repite. */
+function useWal(db: DatabaseSync): void {
+  for (let left = 100; ; left--) {
+    try {
+      db.exec("PRAGMA journal_mode = WAL");
+      return;
+    } catch (error) {
+      if ((error as { errcode?: number }).errcode !== SQLITE_BUSY || left === 0) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
 }
 
 function migrate(db: DatabaseSync): void {
@@ -161,7 +179,9 @@ function migrate(db: DatabaseSync): void {
   });
 }
 
+/** Todo o nada. Dentro de otra, forma parte de ella. */
 export function transaction<T>(db: DatabaseSync, run: () => T): T {
+  if (db.isTransaction) return run();
   db.exec("BEGIN IMMEDIATE");
   try {
     const result = run();
@@ -190,7 +210,22 @@ export function rememberUntilChange<T>(key: string, compute: () => T): T {
   const db = getDb();
   const { data_version } = db.prepare("PRAGMA data_version").get() as { data_version: number };
   const { changes } = db.prepare("SELECT total_changes() AS changes").get() as { changes: number };
-  const version = `${data_version}:${changes}`;
+  return remember(db, key, `${data_version}:${changes}`, compute);
+}
+
+/** Lo mismo para lo que solo depende del catálogo y sus fotos: una reseña o una sesión nueva no obligan a repetirlo. */
+export function rememberCatalog<T>(key: string, compute: () => T): T {
+  const db = getDb();
+  const row = db.prepare("SELECT value FROM settings WHERE key = 'cambio'").get() as { value: string } | undefined;
+  return remember(db, key, row?.value ?? "", compute);
+}
+
+/** Quien cambia perfumes, casas, notas o fotos lo avisa aquí. */
+export function catalogChanged(db: DatabaseSync): void {
+  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('cambio', ?)").run(randomUUID());
+}
+
+function remember<T>(db: DatabaseSync, key: string, version: string, compute: () => T): T {
   const saved = remembered.get(db) ?? new Map<string, { version: string; value: unknown }>();
   remembered.set(db, saved);
   const known = saved.get(key);

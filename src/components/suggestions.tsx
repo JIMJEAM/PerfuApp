@@ -9,7 +9,11 @@ export interface Suggestions {
   items: PerfumeCard[];
   total: number;
   corrected: string | null;
+  /** No hubo respuesta: no es lo mismo que no encontrar nada. */
+  failed?: boolean;
 }
+
+export const SEARCH_FAILED = "No se pudo buscar. Revisa tu conexión y vuelve a escribir.";
 
 /** Perfumes para lo que se va escribiendo. Se conserva la lista anterior mientras llega la nueva. */
 export function useSuggestions(query: string, enabled: boolean, origin?: "arabe" | "otros") {
@@ -24,7 +28,7 @@ export function useSuggestions(query: string, enabled: boolean, origin?: "arabe"
         if (!response.ok) throw new Error(String(response.status));
         setResults({ query, ...((await response.json()) as Omit<Suggestions, "query">) });
       } catch {
-        if (!controller.signal.aborted) setResults({ query, items: [], total: 0, corrected: null });
+        if (!controller.signal.aborted) setResults({ query, items: [], total: 0, corrected: null, failed: true });
       }
     }, 120);
     return () => {

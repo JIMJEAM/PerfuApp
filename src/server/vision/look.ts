@@ -2,7 +2,6 @@ import { InferenceSession, Tensor } from "onnxruntime-node";
 import sharp, { type Sharp } from "sharp";
 import { colorProfile } from "./color.ts";
 import { type Fingerprint, MODEL, modelPath, unit } from "./fingerprint.ts";
-import { fitPhoto } from "./photo.ts";
 
 const SIDE = 224;
 const MEAN = [0.485, 0.456, 0.406];
@@ -46,7 +45,7 @@ export async function catalogFingerprint(photo: Uint8Array): Promise<Fingerprint
 
 /** La foto de una persona. La forma se mira dos veces, entera y solo el centro, porque no se sabe cuánto fondo tiene. */
 export async function photoFingerprint(photo: Uint8Array): Promise<{ shapes: Float32Array[]; color: Float32Array }> {
-  const image = await fitPhoto(photo, 800);
+  const image = await sharp(photo).resize(800, 800, { fit: "inside" }).toBuffer();
   const bottle = await cropped(image, 25);
   return {
     shapes: [await shapeOf(framed(bottle)), await shapeOf(sharp(image).resize(SIDE, SIDE, { fit: "cover" }))],

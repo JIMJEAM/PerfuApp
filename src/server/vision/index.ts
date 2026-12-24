@@ -1,9 +1,9 @@
 import { knownWords } from "../catalog.ts";
 import { httpVisionProvider } from "./http.ts";
 import { localVisionProvider, localVisionReady } from "./local.ts";
-import { isPrinted, matchGuesses, type VisionCandidate } from "./match.ts";
+import { isSure, isUnlisted, matchGuesses, type VisionCandidate } from "./match.ts";
 import { openRouterProvider } from "./openrouter.ts";
-import { UnreadableImageError, type VisionGuess, type VisionImage, type VisionProvider } from "./types.ts";
+import { LimitError, type VisionGuess, type VisionImage, type VisionProvider } from "./types.ts";
 
 export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 
@@ -13,12 +13,10 @@ function firstProvider(env: NodeJS.ProcessEnv): VisionProvider | null {
     case "http":
       if (!env.VISION_ENDPOINT) throw new Error("VISION_PROVIDER=http necesita VISION_ENDPOINT");
       return httpVisionProvider(env.VISION_ENDPOINT, env.VISION_TOKEN);
-    case "local":
-      if (!localVisionReady()) throw new Error("VISION_PROVIDER=local todavía no tiene su modelo: espera a que se descargue o ejecuta npm run fotos:preparar");
-      return localVisionProvider;
     case "openrouter":
       if (!env.OPENROUTER_API_KEY) throw new Error("VISION_PROVIDER=openrouter necesita OPENROUTER_API_KEY");
       return null;
+    case "local":
     case undefined:
     case "":
       return localVisionReady() ? localVisionProvider : null;
@@ -27,11 +25,24 @@ function firstProvider(env: NodeJS.ProcessEnv): VisionProvider | null {
   }
 }
 
-/** A quién preguntar, en orden. Con la clave de OpenRouter hay respaldo para cuando el primero falla o duda. */
+const told = new Set<string>();
+
+/**
+ * A quién preguntar, en orden. Con la clave de OpenRouter hay respaldo para cuando el primero falla o duda. Lo que esté
+ * mal configurado se avisa una vez en el registro y se deja fuera: la página sigue con lo demás.
+ */
 export function visionProviders(env: NodeJS.ProcessEnv = process.env): VisionProvider[] {
   if (env.VISION_PROVIDER === "no") return [];
-  const first = firstProvider(env);
-  return [...(first ? [first] : []), ...(env.OPENROUTER_API_KEY ? [openRouterProvider(env)] : [])];
+  return [firstProvider, (e: NodeJS.ProcessEnv) => (e.OPENROUTER_API_KEY ? openRouterProvider(e) : null)].flatMap((open) => {
+    try {
+      return open(env) ?? [];
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      if (!told.has(why)) console.error("[vision] mal configurada:", why);
+      told.add(why);
+      return [];
+    }
+  });
 }
 
 /** Lee el cuerpo y se detiene al pasar el límite, declare lo que declare el cliente. Null si es demasiado grande. */
@@ -61,10 +72,6 @@ export function readImage(bytes: Uint8Array): VisionImage | null {
   return null;
 }
 
-/** Por debajo de esto, o con otro casi igual de parecido, no se afirma nada: medido con fotos de usuarios. */
-const SURE_SCORE = 70;
-const SURE_LEAD = 10;
-
 export interface PhotoAnswer {
   /** De más a menos parecido. `sure`: no hay duda razonable de que es ese. */
   candidates: (VisionCandidate & { sure: boolean })[];
@@ -77,10 +84,21 @@ export interface PhotoAnswer {
 const TIME_LIMIT = 20_000;
 
 /** Pregunta con un plazo, aunque el modelo no sepa interrumpirse. */
-function ask(provider: VisionProvider, image: VisionImage): Promise<VisionGuess[]> {
-  const signal = AbortSignal.timeout(TIME_LIMIT);
-  const late = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
-  return Promise.race([provider.identify(image, signal), late]);
+async function ask(provider: VisionProvider, image: VisionImage): Promise<VisionGuess[]> {
+  const stop = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(`tardó más de ${TIME_LIMIT / 1000} segundos`);
+      stop.abort(error);
+      reject(error);
+    }, TIME_LIMIT);
+  });
+  try {
+    return await Promise.race([provider.identify(image, stop.signal), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -90,35 +108,41 @@ function ask(provider: VisionProvider, image: VisionImage): Promise<VisionGuess[
 export async function identifyPerfume(
   providers: VisionProvider[], image: VisionImage, may: (provider: VisionProvider) => boolean = () => true,
 ): Promise<PhotoAnswer> {
+  const { openPhoto } = await import("./photo.ts");
+  const photo = await openPhoto(image.bytes);
   const guesses: VisionGuess[] = [];
   const failures: string[] = [];
+  let limited = 0;
   let answer: PhotoAnswer | undefined;
   for (const provider of providers) {
     if (!may(provider)) {
       failures.push(`${provider.id}: esta conexión llegó a su límite del día`);
+      limited++;
       continue;
     }
     try {
-      guesses.push(...(await ask(provider, image)));
+      guesses.push(...(await ask(provider, photo)));
     } catch (error) {
-      if (error instanceof UnreadableImageError) throw error;
       failures.push(`${provider.id}: ${error instanceof Error ? error.message : error}`);
+      if (error instanceof LimitError) limited++;
       continue;
     }
-    answer = weigh(guesses);
+    answer = conclude(guesses);
     if (answer.candidates[0]?.sure) break;
   }
-  if (!answer) throw new Error(failures.join("; ") || "no hay ningún modelo de visión");
+  if (!answer) {
+    const why = failures.join("; ") || "no hay ningún modelo de visión";
+    throw limited > 0 && limited === failures.length ? new LimitError(why) : new Error(why);
+  }
   if (failures.length > 0) console.error("[vision]", failures.join("; "));
   return answer;
 }
 
-function weigh(guesses: VisionGuess[]): PhotoAnswer {
-  const found = matchGuesses(guesses);
-  const unlisted = guesses.find((g) => isPrinted(g) && matchGuesses([g], 1).length === 0);
-  const lead = (found[0]?.score ?? 0) - (found[1]?.score ?? 0);
+function conclude(guesses: VisionGuess[]): PhotoAnswer {
+  const sure = isSure(guesses);
+  const unlisted = guesses.find(isUnlisted);
   return {
-    candidates: found.map((c, i) => ({ ...c, sure: i === 0 && c.score >= SURE_SCORE && lead >= SURE_LEAD })),
+    candidates: matchGuesses(guesses).map((c, i) => ({ ...c, sure: i === 0 && sure })),
     read: knownWords(guesses.map((g) => g.text ?? "").join(" ")) || null,
     missing: unlisted ? [unlisted.name, unlisted.house].filter(Boolean).join(", de ") : null,
   };

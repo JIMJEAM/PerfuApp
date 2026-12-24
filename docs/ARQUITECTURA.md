@@ -33,7 +33,7 @@ Es una estimación, no una medición de laboratorio. Los pesos están en `src/co
 
 ## Búsqueda
 
-FTS5 busca cada palabra por su comienzo en nombres, casas y notas. Una palabra que nadie en el catálogo empieza igual se cambia por las más parecidas en letras o en sonido («oddysey» → «odyssey», «kamra» → «khamrah»); la página dice qué buscó. El vocabulario sale del propio catálogo, así que un perfume nuevo se corrige solo. El autocompletado usa la misma búsqueda (`/api/search`) y responde en menos de 0,1 s.
+FTS5 busca cada palabra por su comienzo en nombres, casas y notas. Una palabra que nadie en el catálogo empieza igual se cambia por las más parecidas en letras o en sonido («oddysey» → «odyssey», «kamra» → «khamrah»); la página dice qué buscó. Las palabras que solo unen («khamrah de lattafa», «perfume de vainilla») no tienen que estar en la ficha, los espacios de más o de menos no importan («lemale») y las casas se encuentran por sus iniciales («ysl»). El vocabulario sale del propio catálogo, así que un perfume nuevo se corrige solo. El autocompletado usa la misma búsqueda (`/api/search`) y responde en menos de 0,1 s.
 
 ## Búsqueda por foto
 
@@ -41,7 +41,7 @@ Está en [VISION.md](VISION.md): cómo decide, cuánto acierta, cuándo entra el
 
 ## Arranque
 
-`src/instrumentation.ts` llama a `src/server/startup.ts` al encender el servidor: pasa a la base los cambios de `data/` (en producción, solo la primera vez que arranca cada compilación) y descarga el modelo de fotos si falta. No depende de `npm start` porque Hostinger enciende directamente el `server.js` que genera Next.js. Lo que ese servidor necesita y Next.js no detecta está en `next.config.ts`; `npm run probar:despliegue` avisa si falta algo. Ver [DESPLIEGUE.md](DESPLIEGUE.md).
+`src/instrumentation.ts` llama a `src/server/startup.ts` al encender el servidor: pasa a la base los cambios de `data/` (en producción, solo la primera vez que arranca cada compilación) y descarga el modelo de fotos si falta. Mientras se despliega hay dos versiones sobre la misma base: se esperan una a otra y la vieja nunca pone su catálogo encima del nuevo. Si algo de esto falla, la app sigue con lo que tenía y lo repite a los 10 minutos. No depende de `npm start` porque Hostinger enciende directamente el `server.js` que genera Next.js. Lo que ese servidor necesita y Next.js no detecta está en `next.config.ts`; `npm run probar:despliegue` avisa si falta algo. Ver [DESPLIEGUE.md](DESPLIEGUE.md).
 
 ## Videos cortos
 

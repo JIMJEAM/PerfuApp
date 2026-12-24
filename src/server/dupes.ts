@@ -1,7 +1,7 @@
 import { inverseFrequency, type Profile, profileOf, similarity, type SimilarityResult } from "../core/similarity.ts";
 import type { Composition, Layer } from "../core/types.ts";
 import { getCards, type PerfumeCard } from "./catalog.ts";
-import { getDb, rememberUntilChange } from "./db.ts";
+import { getDb, rememberCatalog, rememberUntilChange } from "./db.ts";
 
 export interface DupeMatch extends SimilarityResult {
   perfume: PerfumeCard;
@@ -40,7 +40,7 @@ type Profiles = Map<number, Profile & { id: number; isArab: boolean }>;
 
 /** Todo el catálogo listo para comparar. */
 const loadProfiles = (): Profiles =>
-  rememberUntilChange("perfiles", () => {
+  rememberCatalog("perfiles", () => {
     const catalog = [...loadCatalog().values()];
     const idf = inverseFrequency(catalog);
     return new Map(catalog.map((p) => [p.id, { id: p.id, isArab: p.isArab, ...profileOf(p, idf) }]));

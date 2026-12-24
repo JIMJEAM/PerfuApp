@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { PerfumeCard } from "../server/catalog.ts";
-import { SuggestionOption, useActiveInView, useSuggestions } from "./suggestions.tsx";
+import { SEARCH_FAILED, SuggestionOption, useActiveInView, useSuggestions } from "./suggestions.tsx";
 
 /** Buscador con sugerencias (patrón combobox de WAI-ARIA). */
 export function PerfumePicker({
@@ -23,6 +23,8 @@ export function PerfumePicker({
   const query = text === shown ? "" : text;
   const results = useSuggestions(query, open, origin);
   const items = results?.items ?? null;
+  const missing = origin === "otros" ? "Ningún original se llama así. Los perfumes árabes están en Explorar." : "No está en el catálogo todavía.";
+  const note = items === null ? "Buscando…" : items.length > 0 ? null : results?.failed ? SEARCH_FAILED : missing;
   const activeId = open && items?.[active] ? `${id}-${items[active].id}` : undefined;
   useActiveInView(activeId);
   /** Al teclear rápido la lista aún es la de antes: Intro no debe elegir de ahí. */
@@ -79,20 +81,22 @@ export function PerfumePicker({
         }}
       />
       {open && (
-        <ul id={`${id}-list`} role="listbox" aria-label={label} className="picker-list">
-          {items === null && <li className="picker-empty">Buscando…</li>}
-          {items?.length === 0 && <li className="picker-empty">No está en el catálogo todavía.</li>}
-          {items?.map((item, index) => (
-            <SuggestionOption
-              key={item.id} id={`${id}-${item.id}`} perfume={item} active={index === active} onPoint={() => setActive(index)}
-              onPick={() => {
-                pick(item);
-                input.current?.blur();
-              }}
-            />
-          ))}
-        </ul>
+        <div className="picker-list">
+          {note && <p className="suggestion-note">{note}</p>}
+          <ul id={`${id}-list`} role="listbox" aria-label={label}>
+            {items?.map((item, index) => (
+              <SuggestionOption
+                key={item.id} id={`${id}-${item.id}`} perfume={item} active={index === active} onPoint={() => setActive(index)}
+                onPick={() => {
+                  pick(item);
+                  input.current?.blur();
+                }}
+              />
+            ))}
+          </ul>
+        </div>
       )}
+      <span className="sr-only" role="status">{open && (note ?? `${items?.length} sugerencias`)}</span>
     </span>
   );
 }

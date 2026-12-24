@@ -122,7 +122,6 @@ form.account { display: flex; gap: 0.75rem; align-items: center; }
 .site-search input::-webkit-search-cancel-button { filter: grayscale(1) brightness(2.5); }
 .picker-list li { padding: 0.6rem 0.7rem; border-radius: 4px; cursor: pointer; }
 .picker-list [aria-selected="true"] { background: var(--mist); }
-.picker-empty { color: var(--moss); cursor: default; }
 .threshold { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
 .threshold output { font: 700 2rem/1 var(--display); color: var(--saffron); font-variant-numeric: tabular-nums; }
 .threshold input { grid-column: 1 / -1; }

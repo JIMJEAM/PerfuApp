@@ -59,6 +59,7 @@ try {
   });
   const { read } = (await photo.json()) as { read?: string };
   check(photo.ok, "la búsqueda por foto compara con el catálogo");
+  if (!read?.includes("khamrah")) console.error(`En la etiqueta se leyó: ${read || "nada"}. El motivo está en el registro de arriba.`);
   check(read?.includes("khamrah") ?? false, "la búsqueda por foto lee la etiqueta");
 } finally {
   server.kill();

@@ -9,6 +9,8 @@ import { PerfumeRow } from "./perfume-row.tsx";
 
 /** De sobra para leer la etiqueta; la foto de un móvil puede pesar más de lo que admite el servidor. */
 const MAX_SIDE = 1600;
+/** Lo mismo que admite el servidor (`MAX_IMAGE_BYTES`). Una más grande la corta a medio envío y parecería que no hay conexión. */
+const MAX_BYTES = 6 * 1024 * 1024;
 
 /** La foto más pequeña y derecha. Si el navegador no sabe abrirla, va tal cual y decide el servidor. */
 async function shrink(file: File): Promise<Blob> {
@@ -25,7 +27,8 @@ async function shrink(file: File): Promise<Blob> {
     paint.fillRect(0, 0, canvas.width, canvas.height);
     paint.drawImage(image, 0, 0, canvas.width, canvas.height);
     image.close();
-    return (await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9))) ?? file;
+    // Volver a comprimir una foto que ya venía pequeña borra letras de la etiqueta.
+    return (await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", scale < 1 ? 0.95 : 1))) ?? file;
   } catch {
     return file;
   }
@@ -53,7 +56,9 @@ export function PhotoSearch() {
     setPreview(URL.createObjectURL(file));
     show({ step: "busy" });
     try {
-      const response = await fetch("/api/vision/identify", { method: "POST", body: await shrink(file) });
+      const photo = await shrink(file);
+      if (photo.size > MAX_BYTES) return show({ step: "failed", error: "La foto pesa más de 6 MB. Prueba con otra." });
+      const response = await fetch("/api/vision/identify", { method: "POST", body: photo });
       const data = (await response.json()) as PhotoAnswer & { error?: string };
       show(response.ok ? { step: "done", answer: data } : { step: "failed", error: data.error ?? "No se pudo analizar la foto." });
     } catch {

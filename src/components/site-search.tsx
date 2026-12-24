@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import type { PerfumeCard } from "../server/catalog.ts";
-import { SuggestionOption, useActiveInView, useSuggestions } from "./suggestions.tsx";
+import { SEARCH_FAILED, SuggestionOption, useActiveInView, useSuggestions } from "./suggestions.tsx";
 
 /** Buscador de la cabecera: sugiere perfumes desde la primera letra. Sin JavaScript sigue siendo un formulario normal. */
 export function SiteSearch() {
@@ -19,6 +19,7 @@ export function SiteSearch() {
   const results = useSuggestions(query, open && query !== "");
   const shown = open && query !== "" && results !== null && results.query !== "";
   const items = shown ? results.items : [];
+  const nothing = shown && items.length === 0 ? (results.failed ? SEARCH_FAILED : `No hay nada con «${results.query}» en el catálogo.`) : null;
   const optionId = (index: number) => (index < items.length ? `${id}-${items[index]!.id}` : `${id}-todos`);
   /** La última opción es ver todos los resultados. */
   const options = items.length > 0 ? items.length + 1 : 0;
@@ -102,7 +103,7 @@ export function SiteSearch() {
       {shown && (
         <div className="picker-list site-suggestions">
           {results.corrected && items.length > 0 && <p className="suggestion-note">Resultados de «{results.corrected}»</p>}
-          {items.length === 0 && <p className="suggestion-note">No hay nada con «{results.query}» en el catálogo.</p>}
+          {nothing && <p className="suggestion-note">{nothing}</p>}
           <ul id={`${id}-lista`} role="listbox" aria-label="Perfumes sugeridos">
             {items.map((item, index) => (
               <SuggestionOption
@@ -125,7 +126,7 @@ export function SiteSearch() {
         </div>
       )}
       <span className="sr-only" role="status">
-        {shown && (items.length === 0 ? "Sin sugerencias" : `${items.length} sugerencias`)}
+        {shown && (nothing ?? `${items.length} sugerencias`)}
       </span>
     </form>
   );

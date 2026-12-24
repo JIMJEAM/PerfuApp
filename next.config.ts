@@ -27,6 +27,8 @@ const config: NextConfig = {
   typescript: { tsconfigPath: "tsconfig.build.json" },
   // Hostinger lo activa por su cuenta; aquí sirve para probar lo mismo que se publica.
   ...(process.env.NEXT_OUTPUT === "standalone" && { output: "standalone" as const }),
+  // Para saber qué versión es más nueva cuando dos comparten la base: ver src/server/startup.ts.
+  env: { BUILT_AT: String(Date.now()) },
   // Traen programas propios (.node, .wasm) que no se pueden empaquetar.
   serverExternalPackages: ["onnxruntime-node", "sharp", "tesseract.js"],
   outputFileTracingIncludes: { "/api/vision/identify": native },

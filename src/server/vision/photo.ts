@@ -1,13 +1,21 @@
 import sharp from "sharp";
-import { MAX_PIXELS, UnreadableImageError } from "./types.ts";
+import { MAX_PIXELS, UnreadableImageError, type VisionImage } from "./types.ts";
+
+/** Lo que manda el navegador. Suficiente para leer la letra pequeña de una etiqueta. */
+const SIDE = 1600;
 
 /**
- * La foto derecha, a la medida pedida y sin datos ocultos, como el lugar donde se tomó. Va aparte de `look.ts` para que
- * el respaldo funcione aunque el modelo local no pueda cargarse.
+ * La foto que ve cada modelo: derecha, no más grande de lo necesario y sin datos ocultos, como el lugar donde se tomó. Se
+ * abre una sola vez porque, sin comprimir, una foto grande ocupa cientos de megas.
  */
-export const fitPhoto = (photo: Uint8Array, side: number): Promise<Buffer> =>
-  sharp(photo, { limitInputPixels: MAX_PIXELS })
-    .rotate().resize(side, side, { fit: "inside" }).flatten({ background: "#fff" }).toBuffer()
-    .catch((cause: unknown) => {
-      throw new UnreadableImageError("La foto no se puede abrir", { cause });
-    });
+export async function openPhoto(photo: Uint8Array): Promise<VisionImage> {
+  try {
+    const bytes = await sharp(photo, { limitInputPixels: MAX_PIXELS })
+      .rotate().resize(SIDE, SIDE, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#fff" })
+      // Sin pérdida: volver a comprimir una foto que ya venía pequeña borra letras y acierta menos.
+      .png({ compressionLevel: 1 }).toBuffer();
+    return { bytes, mime: "image/png" };
+  } catch (cause) {
+    throw new UnreadableImageError("La foto no se puede abrir", { cause });
+  }
+}

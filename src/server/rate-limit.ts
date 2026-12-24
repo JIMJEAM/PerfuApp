@@ -32,6 +32,13 @@ export function allow(key: string, limit: number, windowMs: number, now = Date.n
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return true;
   }
+  if (bucket.count >= limit) return false;
   bucket.count += 1;
-  return bucket.count <= limit;
+  return true;
+}
+
+/** Devuelve un intento que al final no se atendió. */
+export function giveBack(key: string): void {
+  const bucket = buckets.get(key);
+  if (bucket && bucket.count > 0) bucket.count -= 1;
 }
