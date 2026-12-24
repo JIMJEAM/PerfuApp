@@ -153,6 +153,14 @@ describe("respaldo", () => {
     await expect(identifyPerfume([provider("a", new Error("sin memoria")), broken], image)).rejects.toThrow("a: sin memoria; b: sin saldo");
   });
 
+  it("no pregunta a quien esta conexión ya no puede usar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const backup = provider("b", box);
+    const { candidates } = await identifyPerfume([provider("a", doubt), backup], image, (p) => p.id !== "b");
+    expect(candidates[0]!.perfume.slug).toBe("lattafa-asad");
+    expect(backup.asked).toBe(0);
+  });
+
   it("no gasta una consulta en un archivo que no se puede abrir", async () => {
     const backup = provider("b", box);
     await expect(identifyPerfume([provider("a", new UnreadableImageError("rota")), backup], image)).rejects.toThrow(UnreadableImageError);

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { checkCredentials, createSession, destroySession, registerUser, userForToken } from "../src/server/auth.ts";
 import { getPerfume } from "../src/server/catalog.ts";
 import { collectionStatus, getCollection, getReviews, ownReview, saveReview, setCollection } from "../src/server/community.ts";
-import { allow } from "../src/server/rate-limit.ts";
+import { allow, clientIp } from "../src/server/rate-limit.ts";
 import { useTestDatabase } from "./helpers.ts";
 
 let db: DatabaseSync;
@@ -90,6 +90,13 @@ describe("comunidad", () => {
 
 describe("límite de intentos", () => {
   it("corta al pasar el tope y se reinicia con la ventana", () => {
+    const from = (chain: string | null, hops?: string) =>
+      clientIp(new Headers(chain === null ? {} : { "x-forwarded-for": chain }), { NODE_ENV: "test", ...(hops && { PROXY_HOPS: hops }) });
+    // Lo que escribe quien entra queda delante de lo que añade el proxy.
+    expect(from("1.1.1.1, 9.9.9.9")).toBe("9.9.9.9");
+    expect(from("1.1.1.1, 9.9.9.9, 5.5.5.5", "2")).toBe("9.9.9.9");
+    expect(from("9.9.9.9", "2")).toBe("9.9.9.9");
+    expect(from(null)).toBe("local");
     const tries = [1, 2, 3].map(() => allow("prueba", 2, 1000, 5000));
     expect(tries).toEqual([true, true, false]);
     expect(allow("otra", 2, 1000, 5000)).toBe(true);

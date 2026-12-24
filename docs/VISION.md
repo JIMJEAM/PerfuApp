@@ -32,7 +32,7 @@ Con `OPENROUTER_API_KEY`, un modelo de visión más grande lee el frasco o la ca
 - **Cuánto se le cree.** Hasta 90 % si el nombre está en el texto que leyó en el empaque. Si no, hasta 60 %, que no basta para decir «Es este»: puede ser una suposición.
 - **Lo que no está en el catálogo.** Si leyó un nombre que la app no tiene, lo dice: «En la foto se lee «Vibrant Leather, de Zara». Todavía no está en el catálogo».
 - **Privacidad.** La foto se envía reducida a 1280 px y sin datos ocultos, como el lugar donde se tomó, y solo a proveedores que no la guardan ni entrenan con ella. La página `/foto` avisa del envío.
-- **Gasto.** Unos 0,0005 dólares por foto según las tarifas publicadas. Hay un tope de 200 fotos al día (`OPENROUTER_DAILY_LIMIT`). Pon además un límite de gasto a la clave en OpenRouter.
+- **Gasto.** Unos 0,0005 dólares por foto según las tarifas publicadas. Hay un tope de 200 fotos al día entre todos (`OPENROUTER_DAILY_LIMIT`) y de 40 por conexión. Pon además un límite de gasto a la clave en OpenRouter.
 
 Falta medir cuánto mejora: se escribió sin una clave, contra un servidor de prueba.
 

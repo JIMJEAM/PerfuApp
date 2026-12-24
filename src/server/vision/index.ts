@@ -83,12 +83,21 @@ function ask(provider: VisionProvider, image: VisionImage): Promise<VisionGuess[
   return Promise.race([provider.identify(image, signal), late]);
 }
 
-/** Pregunta a cada modelo hasta que uno no deja dudas, y suma las pistas de todos. Solo falla si fallan todos. */
-export async function identifyPerfume(providers: VisionProvider[], image: VisionImage): Promise<PhotoAnswer> {
+/**
+ * Pregunta a cada modelo hasta que uno no deja dudas, y suma las pistas de todos. Solo falla si fallan todos. `may` se
+ * consulta justo antes de usar cada uno.
+ */
+export async function identifyPerfume(
+  providers: VisionProvider[], image: VisionImage, may: (provider: VisionProvider) => boolean = () => true,
+): Promise<PhotoAnswer> {
   const guesses: VisionGuess[] = [];
   const failures: string[] = [];
   let answer: PhotoAnswer | undefined;
   for (const provider of providers) {
+    if (!may(provider)) {
+      failures.push(`${provider.id}: esta conexión llegó a su límite del día`);
+      continue;
+    }
     try {
       guesses.push(...(await ask(provider, image)));
     } catch (error) {

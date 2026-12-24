@@ -62,7 +62,7 @@ Para sumar otra fuente, implementa `VideoProvider` (`src/server/videos/types.ts`
 - **Una sola máquina.** Para varias instancias hay que pasar a Postgres y llevar `rate-limit.ts` a un almacén compartido. El SQL está concentrado en `src/server/`.
 - **El parecido se calcula en cada visita** recorriendo el catálogo. El directorio de dupes tarda medio segundo la primera vez y luego se recuerda hasta que cambia la base. Con varios miles de perfumes convendrá guardar los pares ya calculados.
 - **La búsqueda por foto usa el procesador del servidor**: 1 o 2 segundos por foto, hasta 6 si la etiqueta no se lee. Con muchas personas a la vez habrá cola.
-- **Detrás de un proxy**, el límite por IP confía en `X-Forwarded-For`. El proxy debe sobrescribir esa cabecera, no añadirle.
+- **Límites por conexión.** Toman la última dirección de `X-Forwarded-For`, la que pone el proxy. Con más de un proxy delante, indica cuántos en `PROXY_HOPS`. Sin ningún proxy, quien entra puede falsificarla.
 - **No hay moderación** de reseñas ni videos, ni recuperación de contraseña. Hacen falta antes de abrir el registro al público.
 - **Los canales se revisan mientras el servidor está encendido.** Si se apaga, al volver recupera lo pendiente: con la API, las últimas 200 subidas de cada canal si pasaron más de 10 días.
 - **Muchos originales siguen sin dupe confirmado**: 89 de 255 tienen alguna fuente. En los demás el porcentaje sale solo de las notas, no pasa de 70 % y se marca «Sin confirmar». Para confirmarlos hay que agregar el par y su fuente a `data/dupes.ts`.

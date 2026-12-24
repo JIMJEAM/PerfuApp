@@ -32,6 +32,7 @@ Al arrancar una versión nueva, la app pasa a la base los cambios de `data/` sin
 - **El sitio no abre.** Mira los registros de la aplicación en hPanel. Al encenderse bien escribe «Catálogo listo: 1641 perfumes».
 - **La búsqueda por foto falla o el proceso se queda sin memoria.** El modelo local usa el procesador y unos 400 MB de memoria del plan. Con `VISION_PROVIDER=openrouter` se apaga y todas las fotos van a OpenRouter.
 - **OpenRouter no responde.** El registro dice por qué: 401, la clave no vale; 402, no hay saldo; «límite de 200 fotos al día», súbelo con `OPENROUTER_DAILY_LIMIT`.
+- **«Demasiadas fotos seguidas» o «Demasiados intentos» a personas distintas.** Hay más de un proxy delante y la app las ve como una sola. Pon `PROXY_HOPS=2` (si usas el CDN, prueba también 3). No lo subas más de lo necesario: permitiría falsificar la dirección.
 - **Los canales de YouTube no se actualizan.** Hostinger apaga la app cuando nadie entra. Al despertar revisa lo pendiente.
 
 ## Comprobaciones

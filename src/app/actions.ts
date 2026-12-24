@@ -11,7 +11,7 @@ import { getPerfume } from "../server/catalog.ts";
 import { RATING_KEYS, saveReview, setCollection } from "../server/community.ts";
 import { getDb } from "../server/db.ts";
 import { saveDupeVote } from "../server/dupes.ts";
-import { allow } from "../server/rate-limit.ts";
+import { allow, clientIp } from "../server/rate-limit.ts";
 import { mentionsPerfume } from "../server/videos/relevance.ts";
 import { resolveVideo, type LinkError } from "../server/videos/oembed.ts";
 import { linkVideo } from "../server/videos/store.ts";
@@ -35,7 +35,7 @@ export async function enter(_prev: FormState, form: FormData): Promise<FormState
   const parsed = credentials.safeParse({ username: form.get("username"), password: form.get("password") });
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
   const { username, password } = parsed.data;
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = clientIp(await headers());
   // El límite por usuario va atado a la IP: si no, cualquiera podría dejar fuera al dueño de la cuenta.
   if (!allow(`login-ip:${ip}`, 20, 10 * MINUTE) || !allow(`login-user:${ip}:${username.toLowerCase()}`, 8, 10 * MINUTE)) {
     return { error: "Demasiados intentos. Espera 10 minutos y vuelve a probar." };
