@@ -34,9 +34,9 @@ Copia `.env.example` como `.env.local`. Sin claves la app funciona con los video
 | `YOUTUBE_API_KEY` | Sigue los canales y busca Shorts con la API oficial de YouTube. Es gratuita |
 | `OPENROUTER_API_KEY` | Respaldo de la búsqueda por foto: lee el frasco o la caja cuando el modelo local falla o duda. Se paga por foto |
 | `VISION_PROVIDER`, `VISION_ENDPOINT`, `VISION_TOKEN` | Cambian el modelo de la búsqueda por foto, o la apagan. Ver [docs/VISION.md](docs/VISION.md) |
-| `SITE_URL` | Dirección pública, para el sitemap |
+| `SITE_URL` | Dirección pública, para el sitemap y los enlaces de los correos |
 | `MODERATORS` | Cuentas que publican las reseñas y los videos que envía la gente. Ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md#moderar-lo-que-envía-la-gente) |
-| `SMTP_PASSWORD`, `CONTACT_COPY` | Formulario de contacto. Ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md#recibir-los-mensajes-de-contacto) |
+| `SMTP_PASSWORD`, `CONTACT_COPY` | Formulario de contacto y recuperación de contraseñas. Ver [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md#enviar-correos) |
 | `PERFUAPP_DB` | Otra ruta para la base de datos |
 
 ## Comandos

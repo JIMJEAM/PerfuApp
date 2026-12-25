@@ -76,7 +76,7 @@ Para quitar un video que trajo un canal o la búsqueda está `HIDDEN` en `data/v
 - **El parecido se calcula en cada visita** recorriendo el catálogo. El directorio de dupes tarda medio segundo la primera vez y luego se recuerda hasta que cambia la base. Con varios miles de perfumes convendrá guardar los pares ya calculados.
 - **La búsqueda por foto usa el procesador del servidor**: 1 o 2 segundos por foto, hasta 6 si la etiqueta no se lee. Con muchas personas a la vez habrá cola.
 - **Límites por conexión.** Toman la última dirección de `X-Forwarded-For`, la que pone el proxy. Con más de un proxy delante, indica cuántos en `PROXY_HOPS`. Sin ningún proxy, quien entra puede falsificarla.
-- **No hay recuperación de contraseña**: las cuentas no tienen correo. Quien la olvide tiene que crear otra.
+- **Sin correo confirmado no se recupera la contraseña**: el correo es opcional, y no hay otra forma de comprobar de quién es la cuenta.
 - **Nadie avisa a quien modera** de que hay algo en espera: el número sale en el menú al entrar.
 - **Los canales se revisan mientras el servidor está encendido.** Si se apaga, al volver recupera lo pendiente: con la API, las últimas 200 subidas de cada canal si pasaron más de 10 días.
 - **Muchos originales siguen sin dupe confirmado**: 89 de 255 tienen alguna fuente. En los demás el porcentaje sale solo de las notas, no pasa de 70 % y se marca «Sin confirmar». Para confirmarlos hay que agregar el par y su fuente a `data/dupes.ts`.

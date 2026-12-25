@@ -162,6 +162,17 @@ const MIGRATIONS = [
     WHEN NEW.state = 'publicada' AND NEW.body <> OLD.body AND NEW.decided_at IS OLD.decided_at
     BEGIN UPDATE reviews SET state = 'espera' WHERE user_id = NEW.user_id AND perfume_id = NEW.perfume_id; END;
   `,
+  // Recuperar la contraseña. `users.email` solo guarda correos confirmados; mientras tanto están en el enlace enviado.
+  `
+  ALTER TABLE users ADD COLUMN email TEXT;
+  CREATE INDEX users_email ON users(email);
+  CREATE TABLE email_links (
+    token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('confirmar','recuperar')),
+    email TEXT NOT NULL, expires_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX email_links_user ON email_links(user_id);
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

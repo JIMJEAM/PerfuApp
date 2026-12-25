@@ -38,7 +38,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </nav>
           <SiteSearch />
           {user ? (
-            <form action={leave} className="account"><span>{user.username}</span><button className="link">Salir</button></form>
+            <form action={leave} className="account">
+              <Link href="/cuenta" aria-label={`Mi cuenta, ${user.username}`}>{user.username}</Link><button className="link">Salir</button>
+            </form>
           ) : (
             <Link href="/entrar" className="account">Entrar</Link>
           )}

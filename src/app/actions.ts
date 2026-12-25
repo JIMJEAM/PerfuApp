@@ -3,17 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import {
-  checkCredentials, createSession, destroySession, isModerator, registerUser, SESSION_COOKIE, SESSION_SECONDS,
+  accountEmail, cancelLink, checkCredentials, confirmEmail, createSession, destroySession, isModerator, recoveryLinks, registerUser,
+  requestEmail, resetPassword, SESSION_COOKIE, SESSION_SECONDS, type SessionUser, setEmail,
 } from "../server/auth.ts";
 import { CONTACT_EMAIL } from "../core/contact.ts";
 import { getPerfume } from "../server/catalog.ts";
 import { RATING_KEYS, saveReview, setCollection } from "../server/community.ts";
 import { saveDupeVote } from "../server/dupes.ts";
-import { sendContact } from "../server/mail.ts";
+import { mailError, mailServer, sendConfirmation, sendContact, sendEmailChanged, sendRecovery } from "../server/mail.ts";
 import * as moderation from "../server/moderation.ts";
-import { allow, clientIp } from "../server/rate-limit.ts";
+import { allow, clientIp, giveBack } from "../server/rate-limit.ts";
 import { mentionsPerfume } from "../server/videos/relevance.ts";
 import { resolveVideo, type LinkError } from "../server/videos/oembed.ts";
 import { safePath } from "./params.ts";
@@ -25,9 +27,17 @@ export interface FormState {
 }
 
 const NEEDS_LOGIN: FormState = { error: "Entra a tu cuenta para continuar." };
+const NOT_SENT: FormState = { error: `No se pudo enviar. Escríbenos a ${CONTACT_EMAIL}.` };
+const TOO_MANY: FormState = { error: `Demasiados intentos. Espera un poco o escríbenos a ${CONTACT_EMAIL}.` };
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 /** Los formularios envían cada salto de línea como dos caracteres; se cuenta como lo ve quien escribe. */
 const longText = z.string().transform((s) => s.replace(/\r\n/g, "\n").trim());
+
+/** En minúsculas, para que valga lo mismo como se escriba. */
+const emailText = z.string().trim().toLowerCase().max(254, "Ese correo es demasiado largo.");
+const emailSchema = emailText.pipe(z.email("Revisa tu correo: parece que está mal escrito."));
+const optionalEmail = emailText.pipe(z.literal("").or(emailSchema));
 
 const credentials = z.object({
   username: z.string().trim()
@@ -46,14 +56,107 @@ export async function enter(_prev: FormState, form: FormData): Promise<FormState
     return { error: "Demasiados intentos. Espera 10 minutos y vuelve a probar." };
   }
   const creating = form.get("mode") === "crear";
+  const email = optionalEmail.safeParse((creating && form.get("email")) || "");
+  if (!email.success) return { error: "Revisa tu correo: parece que está mal escrito." };
   const user = creating ? await registerUser(username, password) : await checkCredentials(username, password);
   if (!user) {
     return { error: creating ? "Ese nombre de usuario ya está ocupado." : "El usuario o la contraseña no coinciden." };
   }
-  (await cookies()).set(SESSION_COOKIE, createSession(user.id), {
+  await startSession(user.id);
+  const next = safePath(form.get("volver"), "/coleccion");
+  if (!email.data || !mailServer()) redirect(next);
+  // Si ya no se pueden enviar más, la página de la cuenta dice que falta el correo.
+  if (await mayMail("confirmar", email.data)) {
+    const token = requestEmail(user.id, email.data);
+    after(() => mailConfirmation(email.data, token));
+  }
+  redirect(`/cuenta?volver=${encodeURIComponent(next)}`);
+}
+
+async function startSession(userId: number): Promise<void> {
+  (await cookies()).set(SESSION_COOKIE, createSession(userId), {
     httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_SECONDS, secure: process.env.NODE_ENV === "production",
   });
-  redirect(safePath(form.get("volver"), "/coleccion"));
+}
+
+/**
+ * Límites por conexión, por destinatario y entre todos: el buzón de prueba de Hostinger envía 100 correos al día.
+ * Cada clase lleva su cuenta: si no, pidiendo confirmar un correo ajeno se dejaría a su dueño sin poder recuperar la suya.
+ */
+async function mayMail(kind: "confirmar" | "recuperar", email: string): Promise<boolean> {
+  const ip = clientIp(await headers());
+  if (!allow(`correo-ip:${ip}`, 5, 60 * MINUTE) || !allow(`correo-ip-dia:${ip}`, 10, DAY)) return false;
+  if (!allow(`${kind}:${email}`, 3, kind === "recuperar" ? 60 * MINUTE : DAY)) return false;
+  if (allow(kind, 20, DAY)) return true;
+  console.error(`[correo] no se pudo enviar: ya van 20 enlaces para ${kind} hoy.`);
+  return false;
+}
+
+const sent = (sending: Promise<void>): Promise<boolean> => sending.then(() => true, (error) => {
+  console.error("[correo] no se pudo enviar:", mailError(error));
+  return false;
+});
+
+async function mailConfirmation(email: string, token: string): Promise<boolean> {
+  const ok = await sent(sendConfirmation(email, token));
+  if (!ok) cancelLink(token);
+  return ok;
+}
+
+/** Hace el cambio y avisa al correo que la cuenta tenía confirmado, si deja de usarlo. */
+function changeEmail<T>(user: SessionUser, change: () => T): T {
+  const before = accountEmail(user.id).confirmed;
+  const done = change();
+  if (before && accountEmail(user.id).confirmed !== before) after(() => sent(sendEmailChanged(before, user.username)));
+  return done;
+}
+
+export async function saveEmail(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await currentUser();
+  if (!user) return NEEDS_LOGIN;
+  const email = optionalEmail.safeParse(form.get("email") ?? "");
+  if (!email.success) return { error: "Revisa tu correo: parece que está mal escrito." };
+  if (!allow(`cuenta:${user.id}`, 10, 60 * MINUTE)) return TOO_MANY;
+  // Quien encuentre la sesión abierta no puede quedarse con la cuenta poniendo su correo.
+  if (!(await checkCredentials(user.username, String(form.get("password") ?? "")))) return { error: "Esa no es tu contraseña." };
+  if (!email.data) changeEmail(user, () => setEmail(user.id, null));
+  else if (!(await mayMail("confirmar", email.data))) {
+    return { error: `Ya se enviaron demasiados enlaces. Prueba mañana o escríbenos a ${CONTACT_EMAIL}.` };
+  }
+  const failed = email.data && !(await mailConfirmation(email.data, requestEmail(user.id, email.data)));
+  revalidatePath("/cuenta");
+  if (failed) return NOT_SENT;
+  return { ok: email.data ? "Enlace enviado. Ábrelo para confirmar tu correo." : "Tu cuenta ya no tiene correo." };
+}
+
+export async function confirmAccountEmail(token: string): Promise<FormState> {
+  const user = await currentUser();
+  if (!user) return NEEDS_LOGIN;
+  // Con un enlace que no vale, la página lo explica.
+  redirect(changeEmail(user, () => confirmEmail(user.id, token)) ? "/cuenta" : "/cuenta?confirmar=usado");
+}
+
+export async function recover(_prev: FormState, form: FormData): Promise<FormState> {
+  const email = emailSchema.safeParse(form.get("email") ?? "");
+  if (!email.success) return { error: email.error.issues[0]!.message };
+  if (!(await mayMail("recuperar", email.data))) return TOO_MANY;
+  // Después de responder y con el mismo mensaje siempre: ni el texto ni el tiempo dicen si ese correo tiene cuenta.
+  after(async () => {
+    const accounts = recoveryLinks(email.data);
+    if (accounts.length > 0) await sent(sendRecovery(email.data, accounts));
+    else giveBack("recuperar");
+  });
+  return { ok: "Si ese correo está confirmado en una cuenta, te llegará un enlace en unos minutos. Revisa también el spam." };
+}
+
+export async function choosePassword(token: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const password = credentials.shape.password.safeParse(form.get("password") ?? "");
+  if (!password.success) return { error: password.error.issues[0]!.message };
+  const user = await resetPassword(token, password.data);
+  // La página dice que ya no vale y ofrece pedir otro.
+  if (!user) redirect("/recuperar?enlace=usado");
+  await startSession(user.id);
+  redirect("/coleccion");
 }
 
 export async function leave(): Promise<void> {
@@ -144,29 +247,25 @@ const SUGGESTED: Record<moderation.State | "quitado", FormState> = {
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Escribe tu nombre.").max(80, "El nombre admite hasta 80 caracteres."),
-  email: z.string().trim().max(254, "Ese correo es demasiado largo.").pipe(z.email("Revisa tu correo: así no podríamos responderte.")),
+  email: emailSchema,
   text: longText.pipe(z.string().min(1, "Escribe tu mensaje.").max(4000, "El mensaje admite hasta 4000 caracteres.")),
 });
-const NOT_SENT: FormState = { error: `No se pudo enviar. Escríbenos a ${CONTACT_EMAIL}.` };
 
 export async function contact(_prev: FormState, form: FormData): Promise<FormState> {
   // Casilla que la gente no ve: la llenan los programas que envían basura.
   if (form.get("extra")) return NOT_SENT;
   const parsed = contactSchema.safeParse({ name: form.get("name"), email: form.get("email"), text: form.get("text") });
   if (!parsed.success) return { error: parsed.error.issues[0]!.message };
-  if (!allow(`contacto:${clientIp(await headers())}`, 5, 60 * MINUTE)) {
-    return { error: `Demasiados intentos. Espera un poco o escríbenos a ${CONTACT_EMAIL}.` };
-  }
-  // El buzón de prueba de Hostinger envía 100 correos al día, y la copia puede contar aparte. Así queda sitio para responder.
-  if (!allow("contacto", 40, 24 * 60 * MINUTE)) {
-    console.error("[contacto] no se pudo enviar: ya van 40 mensajes hoy.");
+  if (!allow(`contacto:${clientIp(await headers())}`, 5, 60 * MINUTE)) return TOO_MANY;
+  // Del mismo buzón salen los correos de las cuentas, y la copia puede contar aparte. Así queda sitio para responder.
+  if (!allow("contacto", 20, DAY)) {
+    console.error("[contacto] no se pudo enviar: ya van 20 mensajes hoy.");
     return NOT_SENT;
   }
   try {
     await sendContact(parsed.data);
   } catch (error) {
-    // El servidor puede repetir la dirección de la copia en su respuesta.
-    console.error("[contacto] no se pudo enviar:", String(error).replace(/<[^>]*>/g, "<…>"));
+    console.error("[contacto] no se pudo enviar:", mailError(error));
     return NOT_SENT;
   }
   return { ok: "Mensaje enviado. Te responderemos por correo." };

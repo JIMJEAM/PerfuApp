@@ -108,9 +108,9 @@ it("cinco mensajes por hora y conexión; equivocarse no cuenta", async () => {
 
 it("si el servidor lo rechaza, da el correo y apunta el motivo sin copiar el mensaje", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  refusal = new Error("Can't send mail - all recipients were rejected: 554 5.7.1 <copia@example.net>: rejected");
+  refusal = new Error("Can't send mail - all recipients were rejected: 554 5.7.1 <copia@example.net>: rejected, copia@example.net");
   expect((await send()).error).toBe("No se pudo enviar. Escríbenos a contacto@perfuapp.com.mx.");
-  expect(log.mock.calls).toEqual([["[contacto] no se pudo enviar:", "Error: Can't send mail - all recipients were rejected: 554 5.7.1 <…>: rejected"]]);
+  expect(log.mock.calls).toEqual([["[contacto] no se pudo enviar:", "Error: Can't send mail - all recipients were rejected: 554 5.7.1 <…>: rejected, …"]]);
 });
 
 it("si solo falla la copia, el mensaje cuenta como enviado y queda apuntado", async () => {
@@ -149,18 +149,18 @@ it("la conexión va siempre cifrada", () => {
 });
 
 // El último: agota el tope de todos.
-it("tope de 40 mensajes al día entre todos", async () => {
+it("tope de 20 mensajes al día entre todos", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  // Mañana, para no contar lo que enviaron las pruebas de arriba.
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86_400_001);
   let ok = 0;
   for (let i = 0; i < 10; i++) {
     ip = 100 + i;
     for (let j = 0; j < 5; j++) if ((await send()).ok) ok += 1;
   }
-  // Las pruebas de arriba ya gastaron parte.
-  expect(ok).toBeLessThan(40);
-  expect(ok).toBeGreaterThan(10);
+  expect(ok).toBe(20);
   ip += 1;
   log.mockClear();
   expect((await send()).error).toMatch(/Escríbenos a contacto@perfuapp\.com\.mx/);
-  expect(String(log.mock.calls)).toMatch(/40 mensajes hoy/);
+  expect(String(log.mock.calls)).toMatch(/20 mensajes hoy/);
 });

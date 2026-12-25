@@ -73,9 +73,9 @@ export function checkModerators(env: NodeJS.ProcessEnv = process.env): void {
   }
 }
 
-/** Avisa si la página de contacto no puede enviar nada. */
+/** Avisa si la app no puede enviar correos. */
 export function checkMail(env: NodeJS.ProcessEnv = process.env): void {
-  if (!mailServer(env)) console.warn("[contacto] Sin SMTP_PASSWORD la página de contacto da el correo, sin formulario. Ver docs/DESPLIEGUE.md.");
+  if (!mailServer(env)) console.warn("[correo] Sin SMTP_PASSWORD no hay formulario de contacto ni se puede recuperar la contraseña. Ver docs/DESPLIEGUE.md.");
 }
 
 /** Descarga el modelo de la búsqueda por foto si se va a usar y aún no está. Mientras tanto responde el respaldo, si hay clave. */

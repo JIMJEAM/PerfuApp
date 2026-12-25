@@ -310,6 +310,7 @@ it("lo que ya estaba publicado sin revisar pasa a la espera, y las puntuaciones 
   try {
     old.exec(`
       -- La base tal como la dejaba la versión anterior.
+      DROP TABLE email_links; DROP INDEX users_email; ALTER TABLE users DROP COLUMN email;
       DROP TRIGGER reviews_edited; ALTER TABLE reviews DROP COLUMN state; ALTER TABLE reviews DROP COLUMN decided_at; DROP TABLE video_suggestions;
       PRAGMA user_version = 6;
       INSERT INTO houses (id, slug, name, country) VALUES (1, 'casa', 'Casa', 'EAU');

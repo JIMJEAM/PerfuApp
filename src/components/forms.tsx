@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useRef, useState } from "react";
-import { collect, contact, enter, type FormState, review, suggestVideo, voteDupe } from "../app/actions.ts";
+import {
+  choosePassword, collect, confirmAccountEmail, contact, enter, type FormState, recover, review, saveEmail, suggestVideo, voteDupe,
+} from "../app/actions.ts";
 import type { CollectionStatus, OwnReview, RatingKey } from "../server/community.ts";
 import type { State } from "../server/moderation.ts";
 import { parseVideoUrl } from "../server/videos/links.ts";
@@ -25,11 +27,12 @@ export function LoginPrompt({ next, action }: { next: string; action: string }) 
   );
 }
 
-export function EnterForm({ next }: { next: string }) {
+export function EnterForm({ next, canMail }: { next: string; canMail: boolean }) {
   const [state, action, pending] = useActionState(enter, EMPTY);
   const [creating, setCreating] = useState(false);
-  // React vacía el formulario tras cada envío; así el usuario no se pierde al fallar la contraseña.
+  // React vacía el formulario tras cada envío; así lo escrito no se pierde al fallar la contraseña.
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const switchMode = () => {
     setCreating(!creating);
     // Chrome suele rellenar el correo, que nunca vale: el usuario se ve en público.
@@ -56,11 +59,102 @@ export function EnterForm({ next }: { next: string }) {
         />
         {creating && <span className="muted">Al menos 8 caracteres.</span>}
       </label>
+      {creating && canMail && (
+        <EmailField label="Correo (opcional)" value={email} onChange={setEmail}>
+          Solo para recuperar tu contraseña si la olvidas. Nadie más lo ve.
+        </EmailField>
+      )}
       <button className="primary" disabled={pending}>{creating ? "Crear cuenta" : "Entrar"}</button>
       <Result state={state} />
+      {!creating && <Link href="/recuperar">¿Olvidaste tu contraseña?</Link>}
       <button type="button" className="link" onClick={switchMode}>
         {creating ? "Ya tengo cuenta" : "Crear una cuenta nueva"}
       </button>
+    </form>
+  );
+}
+
+function EmailField({ label, value, onChange, required, children }: {
+  label: string; value: string; onChange: (value: string) => void; required?: boolean; children?: React.ReactNode;
+}) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <input
+        name="email" type="email" autoComplete="email" maxLength={254} required={required}
+        value={value} onChange={(e) => onChange(e.target.value)}
+      />
+      {children && <span className="muted">{children}</span>}
+    </label>
+  );
+}
+
+/** Para que el navegador guarde la contraseña junto a este usuario y no junto al correo. */
+function FixedUsername({ value }: { value: string }) {
+  return (
+    <label className="field">
+      <span className="field-label">Usuario</span>
+      <input name="username" autoComplete="username" value={value} readOnly />
+    </label>
+  );
+}
+
+export function EmailForm({ username, current }: { username: string; current: string }) {
+  const [state, action, pending] = useActionState(saveEmail, EMPTY);
+  const [email, setEmail] = useState(current);
+  return (
+    <form action={action} className="stack narrow">
+      <FixedUsername value={username} />
+      <EmailField label="Correo" value={email} onChange={setEmail}>
+        Nadie más lo ve. {current && "Para quitarlo, déjalo vacío y guarda."}
+      </EmailField>
+      <label className="field">
+        <span className="field-label">Tu contraseña actual</span>
+        <input name="password" type="password" required autoComplete="current-password" />
+      </label>
+      <button className="primary" disabled={pending}>{pending ? "Guardando…" : "Guardar correo"}</button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function ConfirmEmailForm({ token, email }: { token: string; email: string }) {
+  const [state, action, pending] = useActionState(confirmAccountEmail.bind(null, token), EMPTY);
+  return (
+    <form action={action} className="stack narrow">
+      <p>¿Usamos <strong>{email}</strong> para recuperar tu contraseña?</p>
+      <button className="primary" disabled={pending}>Confirmar correo</button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function RecoverForm() {
+  const [state, action, pending] = useActionState(recover, EMPTY);
+  const [email, setEmail] = useState("");
+  return (
+    <form action={action} className="stack narrow">
+      <p>Escribe el correo de tu cuenta y te enviaremos un enlace para elegir otra contraseña.</p>
+      <EmailField label="Correo" value={email} onChange={setEmail} required />
+      <button className="primary" disabled={pending}>{pending ? "Enviando…" : "Enviar enlace"}</button>
+      <Result state={state} />
+      <p className="muted">Si nunca agregaste un correo a tu cuenta, no tenemos cómo comprobar que es tuya y no se puede recuperar.</p>
+    </form>
+  );
+}
+
+export function NewPasswordForm({ token, username }: { token: string; username: string }) {
+  const [state, action, pending] = useActionState(choosePassword.bind(null, token), EMPTY);
+  return (
+    <form action={action} className="stack narrow">
+      <FixedUsername value={username} />
+      <label className="field">
+        <span className="field-label">Contraseña nueva</span>
+        <input name="password" type="password" required minLength={8} autoComplete="new-password" />
+        <span className="muted">Al menos 8 caracteres. Se cerrará la sesión en tus otros dispositivos.</span>
+      </label>
+      <button className="primary" disabled={pending}>Guardar y entrar</button>
+      <Result state={state} />
     </form>
   );
 }
