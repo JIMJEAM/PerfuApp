@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useState } from "react";
-import { collect, enter, type FormState, review, suggestVideo, voteDupe } from "../app/actions.ts";
+import { startTransition, useActionState, useRef, useState } from "react";
+import { collect, contact, enter, type FormState, review, suggestVideo, voteDupe } from "../app/actions.ts";
 import type { CollectionStatus, OwnReview, RatingKey } from "../server/community.ts";
 import type { State } from "../server/moderation.ts";
 import { parseVideoUrl } from "../server/videos/links.ts";
@@ -163,6 +163,47 @@ export function SuggestVideoForm({ slug }: { slug: string }) {
         </label>
       )}
       <button disabled={pending}>{pending ? "Comprobando…" : "Enviar video"}</button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+export function ContactForm() {
+  const ref = useRef<HTMLFormElement>(null);
+  const [state, action, pending] = useActionState(async (prev: FormState, form: FormData) => {
+    // Sin conexión no hay respuesta: se avisa aquí para que lo escrito no se pierda.
+    const next = await contact(prev, form).catch((): FormState => ({ error: "No se pudo enviar. Revisa tu conexión e inténtalo otra vez." }));
+    if (next.ok) ref.current?.reset();
+    return next;
+  }, EMPTY);
+  return (
+    <form
+      ref={ref}
+      action={action}
+      className="stack narrow"
+      // Como en la reseña: si algo falla, el mensaje escrito sigue ahí.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+    >
+      <label className="field">
+        <span className="field-label">Tu nombre</span>
+        <input name="name" autoComplete="name" required maxLength={80} />
+      </label>
+      <label className="field">
+        <span className="field-label">Tu correo</span>
+        <input name="email" type="email" autoComplete="email" required maxLength={254} />
+        <span className="muted">Solo lo usamos para responderte.</span>
+      </label>
+      <label className="field">
+        <span className="field-label">Mensaje</span>
+        <textarea name="text" rows={6} required maxLength={4000} />
+        <span className="muted">Si es por una foto, pega el enlace de la página donde la viste.</span>
+      </label>
+      <label hidden>No llenes esta casilla <input name="extra" tabIndex={-1} autoComplete="off" /></label>
+      <button className="primary" disabled={pending}>{pending ? "Enviando…" : "Enviar mensaje"}</button>
       <Result state={state} />
     </form>
   );

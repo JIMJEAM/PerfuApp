@@ -1,5 +1,6 @@
 import { moderators } from "./auth.ts";
 import { getDb, transaction } from "./db.ts";
+import { mailServer } from "./mail.ts";
 import { seedDatabase } from "./seed.ts";
 import { downloadModel } from "./vision/fingerprint.ts";
 import { loadFingerprints } from "./vision/gallery.ts";
@@ -70,6 +71,11 @@ export function checkModerators(env: NodeJS.ProcessEnv = process.env): void {
       console.warn(`[moderacion] No hay ninguna cuenta «${name}». Quita ese nombre de MODERATORS, crea la cuenta y vuelve a ponerlo.`);
     }
   }
+}
+
+/** Avisa si la página de contacto no puede enviar nada. */
+export function checkMail(env: NodeJS.ProcessEnv = process.env): void {
+  if (!mailServer(env)) console.warn("[contacto] Sin SMTP_PASSWORD la página de contacto da el correo, sin formulario. Ver docs/DESPLIEGUE.md.");
 }
 
 /** Descarga el modelo de la búsqueda por foto si se va a usar y aún no está. Mientras tanto responde el respaldo, si hay clave. */

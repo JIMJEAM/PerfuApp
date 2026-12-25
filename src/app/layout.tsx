@@ -49,6 +49,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             PerfuApp es un proyecto experimental sin fines de lucro: no vende perfumes ni tiene relación con las marcas. Las marcas y las
             fotos pertenecen a sus dueños. El porcentaje es una estimación a partir de notas, fuentes públicas y votos.
           </p>
+          <p>
+            ¿Es tuya una foto y quieres que la quitemos? <Link href="/contacto">Escríbenos</Link>.
+          </p>
         </footer>
       </body>
     </html>

@@ -27,13 +27,26 @@ Las reseñas con texto y los videos sugeridos no se ven hasta que alguien los pu
 
 1. **Primero** crea tu cuenta en el sitio, en **Entrar**, y comprueba que entras con ella.
 2. En hPanel, **Variables de entorno**, añade `MODERATORS` con tu nombre de usuario. Si son varias personas, sepáralas con comas.
-3. **Redistribuir**, para que la app la lea.
+3. **Aplicar cambios**, que publica otra vez el sitio para que la app la lea.
 
 Al entrar verás **Moderación** en el menú, con el número de reseñas y videos en espera. Ahí publicas o rechazas. En **Ya revisado** puedes cambiar de opinión o quitar algo que ya estaba publicado. Lo que envías tú se publica al instante.
 
 El orden importa: la app no deja crear una cuenta con un nombre que ya está en `MODERATORS`, para que nadie lo tome antes que tú. Y si pones uno que registró otra persona, esa persona modera.
 
 Si algún día vuelves a una versión anterior a la moderación (24 de diciembre de 2026), ten en cuenta que esa muestra todo, también lo rechazado, hasta que publiques otra vez una nueva.
+
+## Recibir los mensajes de contacto
+
+Mientras falte la contraseña, `/contacto` solo muestra el correo. Para que salga el formulario:
+
+1. En hPanel, **Emails**, crea el buzón `contacto@perfuapp.com.mx`. Para usar otro, cámbialo en `src/core/contact.ts`.
+2. En **Variables de entorno**, añade `SMTP_PASSWORD` con la contraseña de ese buzón. Se escribe solo ahí.
+3. Si quieres una copia en otro correo, añádelo en `CONTACT_COPY`. Es una copia oculta y esa dirección no sale en el sitio.
+4. **Aplicar cambios**, que publica otra vez el sitio. Después envía un mensaje de prueba.
+
+Responde desde el buzón de contacto: si respondes desde la copia, la otra persona verá tu dirección. Si cambias la contraseña del buzón, cámbiala también en la variable. El formulario envía como mucho 40 mensajes al día, porque el buzón de prueba admite 100 correos.
+
+Con un correo que no sea de Hostinger, indica también `SMTP_HOST`, `SMTP_PORT` (465 si no se indica) y `SMTP_USER`.
 
 ## Usar tu propio dominio
 
@@ -42,7 +55,7 @@ En un dominio temporal Hostinger le prohíbe la entrada a Google (cambia `robots
 1. Descarga una copia de `perfuapp-datos` (abajo dice cómo): esa carpeta está dentro de la del dominio.
 2. En el panel del sitio, **Dominio → Conecta**.
 3. En **Variables de entorno**, cambia `SITE_URL` por la dirección nueva.
-4. **Redistribuir**, para que la app la lea.
+4. **Aplicar cambios**, que publica otra vez el sitio para que la app la lea.
 5. Entra con una cuenta que ya existía. Si no la reconoce, la app empezó con una base vacía: detenla y pon tu copia en lugar de la carpeta `perfuapp-datos` del dominio nuevo.
 
 La dirección con `www` lleva sola a la misma sin `www`. Por eso `SITE_URL` va sin `www`.
@@ -61,6 +74,7 @@ Al arrancar una versión nueva, la app pasa a la base los cambios de `data/` sin
 - **Una variable de la foto está mal escrita.** El registro lo dice al arrancar («[vision] mal configurada») y la app sigue con lo que sí funciona.
 - **OpenRouter no responde.** El registro dice por qué: 401, la clave no vale; 402, no hay saldo; «límite de 200 fotos al día», súbelo con `OPENROUTER_DAILY_LIMIT`.
 - **«Demasiadas fotos seguidas» o «Demasiados intentos» a personas distintas.** Hay más de un proxy delante y la app las ve como una sola. Reinicia la app, envía tú la primera foto y busca la línea «[red]» que aparece en el registro. Si la dirección que usa no empieza como la tuya, repite la prueba y, si sale el mismo número, pon en `PROXY_HOPS` el que dice que «trae». No pongas uno mayor: permitiría falsificar la dirección.
+- **El formulario de contacto dice «No se pudo enviar».** El registro dice por qué, en la línea «[contacto]»: 535 es que la contraseña del buzón no vale.
 - **Los canales de YouTube no se actualizan.** Hostinger apaga la app cuando nadie entra. Al despertar revisa lo pendiente.
 
 ## Comprobaciones
