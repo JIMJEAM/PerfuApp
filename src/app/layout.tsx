@@ -46,8 +46,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main id="contenido">{children}</main>
         <footer className="site-footer">
           <p>
-            El porcentaje es una estimación a partir de notas, fuentes públicas y votos. Las marcas y las fotos pertenecen a sus dueños;
-            PerfuApp no vende perfumes ni tiene relación con ellas.
+            PerfuApp es un proyecto experimental sin fines de lucro: no vende perfumes ni tiene relación con las marcas. Las marcas y las
+            fotos pertenecen a sus dueños. El porcentaje es una estimación a partir de notas, fuentes públicas y votos.
           </p>
         </footer>
       </body>
