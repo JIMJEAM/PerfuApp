@@ -45,6 +45,8 @@ En un dominio temporal Hostinger le prohíbe la entrada a Google (cambia `robots
 4. **Redistribuir**, para que la app la lea.
 5. Entra con una cuenta que ya existía. Si no la reconoce, la app empezó con una base vacía: detenla y pon tu copia en lugar de la carpeta `perfuapp-datos` del dominio nuevo.
 
+La dirección con `www` lleva sola a la misma sin `www`. Por eso `SITE_URL` va sin `www`.
+
 ## Dónde quedan los datos
 
 Hostinger estrena una carpeta en cada despliegue y borra las viejas. Por eso la base de datos va aparte, en `~/domains/tu-dominio/perfuapp-datos/`, con el modelo de fotos (24 MB, se descarga solo la primera vez que arranca). Ahí están las cuentas, reseñas, votos y videos: **es la carpeta que hay que copiar para tener un respaldo**. Descárgala desde el administrador de archivos con la app detenida o copia los tres archivos `perfuapp.db*` juntos.

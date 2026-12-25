@@ -33,6 +33,10 @@ const config: NextConfig = {
   serverExternalPackages: ["onnxruntime-node", "sharp", "tesseract.js"],
   outputFileTracingIncludes: { "/api/vision/identify": native },
   headers: async () => [{ source: "/:path*", headers }],
+  // Una sola dirección: la sesión no pasa de una a otra, y quien entró en www parecería haber salido.
+  redirects: async () => [
+    { source: "/:path*", has: [{ type: "host", value: "www\\.(?<site>.+)" }], destination: "https://:site/:path*", permanent: true },
+  ],
 };
 
 export default config;

@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -28,6 +29,16 @@ async function until(ready: () => Promise<boolean> | boolean, what: string): Pro
   throw new Error(`Un minuto esperando: ${what}`);
 }
 
+/** Lo que responde a quien escribe otra dirección en el navegador. */
+function visit(host: string, path: string): Promise<{ status?: number; location?: string }> {
+  return new Promise((resolve, reject) => {
+    get(SITE + path, { headers: { host } }, (r) => {
+      r.resume();
+      resolve({ status: r.statusCode, location: r.headers.location });
+    }).once("error", reject);
+  });
+}
+
 if (!existsSync(".next/standalone/server.js")) throw new Error("Compila antes con NEXT_OUTPUT=standalone");
 cpSync(".next/standalone", folder, { recursive: true, verbatimSymlinks: true });
 cpSync(".next/static", join(folder, ".next/static"), { recursive: true });
@@ -48,6 +59,12 @@ try {
   check(existsSync(join(data, "perfuapp.db")), "la base queda fuera de la carpeta del despliegue");
   const search = await fetch(`${SITE}/api/search?q=oddysey`).then((r) => r.text());
   check(search.includes("armaf-odyssey"), "el buscador encuentra Odyssey con una errata");
+
+  const www = await visit("www.perfuapp.example", "/perfumes?q=asad");
+  check(www.status === 308 && www.location === "https://perfuapp.example/perfumes?q=asad", "www lleva a la misma página sin www");
+  for (const host of ["perfuapp.example", "wwwperfuapp.example"]) {
+    check((await visit(host, "/perfumes?q=asad")).status === 200, `${host} se queda donde está`);
+  }
 
   await until(() => existsSync(join(data, "models", MODEL.file)), "el modelo de fotos");
   const label = `<svg width="600" height="400"><rect width="600" height="400" fill="#fff"/>
