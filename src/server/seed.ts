@@ -5,7 +5,7 @@ import { DUPES, SOURCES } from "../../data/dupes.ts";
 import { ARAB_HOUSES, PERFUMES } from "../../data/perfumes.ts";
 import { HIDDEN, VIDEOS } from "../../data/videos.ts";
 import { slugify } from "../core/text.ts";
-import { restoreAdded } from "./added-store.ts";
+import { linkKnownVideos, restoreAdded } from "./added-store.ts";
 import { brandInput, loadBrands } from "./brands.ts";
 import { catalogChanged, transaction } from "./db.ts";
 import { insertNotes, type PerfumeInput, perfumeSlug, upsertPerfume } from "./ingest.ts";
@@ -125,6 +125,7 @@ export function seedDatabase(db: DatabaseSync): { perfumes: number; dupes: numbe
         });
       }
     });
+    linkKnownVideos(db);
     deleteUnusedVideos(db);
     catalogChanged(db);
     return { perfumes: perfumes.size, dupes: DUPES.length, videos: VIDEOS.length };

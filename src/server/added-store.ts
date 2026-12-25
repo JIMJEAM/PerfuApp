@@ -3,6 +3,7 @@ import { NOTES } from "../../data/notes.ts";
 import { photoCredit } from "../core/credit.ts";
 import type { Gender, Layer } from "../core/types.ts";
 import { upsertPerfume } from "./ingest.ts";
+import { catalogEntries, perfumesIn } from "./videos/match.ts";
 
 /** Un perfume escrito en el panel de quien modera. Se guarda tal cual, como una línea más de `data/`. */
 export interface AddedPerfume {
@@ -60,6 +61,30 @@ export function citePairs(db: DatabaseSync): void {
 export function uncitePairs(db: DatabaseSync): void {
   const remove = db.prepare("DELETE FROM dupe_sources WHERE original_id = ? AND dupe_id = ? AND source_name = ? AND source_url = ?");
   for (const row of citations(db)) remove.run(...row);
+}
+
+/**
+ * Los videos que ya están en la ficha de otro y nombran también a uno agregado: «Asad Elixir» habla también de «Asad».
+ * Busca los de `id` o, al cargar el catálogo, que pone de nuevo los elegidos a mano, los de todos los agregados.
+ */
+export function linkKnownVideos(db: DatabaseSync, id?: number): void {
+  const added = new Set(id === undefined ? db.prepare("SELECT perfume_id FROM added_perfumes").all().map((r) => r.perfume_id as number) : [id]);
+  if (added.size === 0) return;
+  const catalog = catalogEntries(db);
+  const own = catalog.filter((p) => added.has(p.id));
+  // Lo que viene de un canal se olvida a los 30 días: si el video llegó también por otra vía, vale esa.
+  const copy = db.prepare(
+    `INSERT OR IGNORE INTO perfume_videos (perfume_id, video_id, origin, position, added_at)
+     SELECT ?, video_id, origin, position, added_at FROM perfume_videos
+     WHERE video_id = ? AND origin IN ('curado', 'canal', 'importado') ORDER BY origin = 'canal' LIMIT 1`,
+  );
+  const videos = db
+    .prepare("SELECT id, title FROM videos WHERE id IN (SELECT video_id FROM perfume_videos WHERE origin IN ('curado', 'canal', 'importado'))")
+    .all() as { id: number; title: string }[];
+  for (const video of videos) {
+    if (perfumesIn(video.title, own).length === 0) continue;
+    for (const p of perfumesIn(video.title, catalog)) if (added.has(p.id)) copy.run(p.id, video.id);
+  }
 }
 
 /**

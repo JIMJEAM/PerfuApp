@@ -361,6 +361,25 @@ describe("videos de un perfume agregado", () => {
     expect(listVideos(db, asad).length).toBeGreaterThan(1);
   });
 
+  it("recibe los elegidos a mano, y los conserva al cargar otra vez el catálogo", () => {
+    const [erba, first] = [idOf("xerjoff-erba-pura"), 1];
+    const picked = listVideos(db, erba).find((v) => v.title.includes("Bharara King"))!;
+    const origins = (id: number) => listVideos(db, id).filter((v) => v.externalId === picked.externalId).map((v) => v.origin);
+    // También lo trajo un canal, que se olvida a los 30 días, a una ficha que sale antes.
+    linkVideo(db, first, "canal", 0, picked);
+    const king = { ...lunar, house: "Bharara", name: "King" };
+    const about = { isArab: true, country: null };
+    const id = add(king, { about });
+    expect(origins(id)).toEqual(["curado"]);
+    seedDatabase(db);
+    expect(origins(id)).toEqual(["curado"]);
+    add({ ...king, name: "Reina" }, { slug: "bharara-king", about });
+    expect(origins(id)).toEqual([]);
+    seedDatabase(db);
+    expect(origins(id)).toEqual([]);
+    expect(origins(erba)).toEqual(["curado"]);
+  });
+
   it("si su nombre es una palabra corriente, el título tiene que decir la casa", () => {
     add({ ...lunar, name: "Domingo" });
     const slugs = (title: string) => perfumesIn(title, catalogEntries(db)).map((p) => p.slug);

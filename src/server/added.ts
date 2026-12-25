@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { editDistance, slugify } from "../core/text.ts";
-import { type AboutHouse, type AddedPerfume, citePairs, putAdded, uncitePairs } from "./added-store.ts";
+import { type AboutHouse, type AddedPerfume, citePairs, linkKnownVideos, putAdded, uncitePairs } from "./added-store.ts";
 import { getCards, type PerfumeCard } from "./catalog.ts";
 import { catalogChanged, getDb, reloadCatalog, transaction } from "./db.ts";
 import { perfumeSlug } from "./ingest.ts";
@@ -84,22 +84,6 @@ function findTwin(db: DatabaseSync, id: number | null, { house, name }: AddedPer
   return near ? { ...near, same: false } : null;
 }
 
-/** Los canales y las listas pudieron traer ya videos suyos, a la ficha de otro: «Asad Elixir» habla también de «Asad». */
-function linkKnownVideos(db: DatabaseSync, id: number): void {
-  const catalog = catalogEntries(db);
-  const own = catalog.filter((p) => p.id === id);
-  const copy = db.prepare(
-    `INSERT OR IGNORE INTO perfume_videos (perfume_id, video_id, origin, position, added_at)
-     SELECT ?, video_id, origin, position, added_at FROM perfume_videos WHERE video_id = ? AND origin IN ('canal', 'importado') LIMIT 1`,
-  );
-  const videos = db
-    .prepare("SELECT id, title FROM videos WHERE id IN (SELECT video_id FROM perfume_videos WHERE origin IN ('canal', 'importado'))")
-    .all() as { id: number; title: string }[];
-  for (const video of videos) {
-    if (perfumesIn(video.title, own).length > 0 && perfumesIn(video.title, catalog).some((p) => p.id === id)) copy.run(id, video.id);
-  }
-}
-
 /** Con otro nombre, los videos que hablaban del de antes pasan a quien nombren ahora. Si no nombran a nadie, se quedan. */
 function passVideosOn(db: DatabaseSync, id: number): void {
   const catalog = catalogEntries(db);
@@ -153,8 +137,8 @@ export function saveAdded(perfume: AddedPerfume, { slug = null, about, pair = nu
     const renamed = before !== null && newSlug !== slug;
     if (renamed) {
       db.prepare("UPDATE perfumes SET slug = ? WHERE id = ?").run(newSlug, before.id);
-      // Se buscaron con el nombre de antes.
-      db.prepare("DELETE FROM perfume_videos WHERE perfume_id = ? AND origin = 'busqueda'").run(before.id);
+      // Llegaron por el nombre de antes.
+      db.prepare("DELETE FROM perfume_videos WHERE perfume_id = ? AND origin IN ('busqueda', 'curado')").run(before.id);
       db.prepare("DELETE FROM video_fetches WHERE perfume_id = ?").run(before.id);
     }
     const id = putAdded(db, written, house);
