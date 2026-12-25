@@ -8,7 +8,7 @@ export interface CatalogEntry {
   slug: string;
   name: string;
   house: string;
-  /** Vino del catálogo de una marca: nadie revisó si su nombre se confunde con otra cosa. */
+  /** Vino del catálogo de una marca o del panel: nadie revisó si su nombre se confunde con otra cosa. */
   unreviewed: boolean;
 }
 
@@ -17,9 +17,14 @@ const brandHosts = new Set(BRAND_STORES.map((store) => store.host));
 export const catalogEntries = (db: DatabaseSync): CatalogEntry[] =>
   (
     db
-      .prepare("SELECT p.id, p.slug, p.name, h.name AS house, p.source FROM perfumes p JOIN houses h ON h.id = p.house_id")
-      .all() as unknown as (Omit<CatalogEntry, "unreviewed"> & { source: string })[]
-  ).map(({ source, ...p }) => ({ ...p, unreviewed: source !== "editorial" && !ALIASES[p.slug] && brandHosts.has(new URL(source).hostname) }));
+      .prepare(
+        `SELECT p.id, p.slug, p.name, h.name AS house, p.source, EXISTS (SELECT 1 FROM added_perfumes WHERE perfume_id = p.id) AS added
+         FROM perfumes p JOIN houses h ON h.id = p.house_id`,
+      )
+      .all() as unknown as (Omit<CatalogEntry, "unreviewed"> & { source: string; added: number })[]
+  ).map(({ source, added, ...p }) => ({
+    ...p, unreviewed: source !== "editorial" && !ALIASES[p.slug] && (added === 1 || brandHosts.has(new URL(source).hostname)),
+  }));
 
 /** Las marcas repiten nombres corrientes («Soul», «Victory»): cuenta si aparece entero y con la casa o con una línea conocida. */
 const mentionsUnreviewed = (title: string, p: CatalogEntry) =>

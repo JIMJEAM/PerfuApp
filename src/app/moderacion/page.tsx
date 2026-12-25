@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
 import { DecisionForm, Decisions } from "@/components/decisions.tsx";
 import { ShortVideos } from "@/components/short-videos.tsx";
-import { isModerator } from "@/server/auth.ts";
 import { countWaiting, listReviews, listSuggestions, type ReviewItem, type VideoItem } from "@/server/moderation.ts";
 import { moderateReview, moderateVideo } from "../actions.ts";
 import { pageParam, type SearchParams } from "../params.ts";
-import { currentUser } from "../session.ts";
+import { onlyModerators } from "../session.ts";
+import { ModerationTabs } from "./tabs.tsx";
 
 export const metadata: Metadata = { title: "Moderación", robots: { index: false } };
 
@@ -66,9 +65,7 @@ function Videos({ items }: { items: VideoItem[] }) {
 }
 
 export default async function Moderation({ searchParams }: { searchParams: SearchParams }) {
-  const user = await currentUser();
-  if (!user) redirect("/entrar?volver=/moderacion");
-  if (!isModerator(user)) notFound();
+  await onlyModerators("/moderacion");
   const waiting = countWaiting();
   const reviews = listReviews("waiting", PAGE);
   const videos = listSuggestions("waiting", PAGE);
@@ -81,6 +78,7 @@ export default async function Moderation({ searchParams }: { searchParams: Searc
   return (
     <div className="wrap section">
       <h1>Moderación</h1>
+      <ModerationTabs current="/moderacion" />
       <p className="facts">Las reseñas y los videos que envía la gente no se ven hasta que los publicas. Las puntuaciones sin texto cuentan solas.</p>
       <Decisions>
         <section className="shelf">

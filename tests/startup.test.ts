@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { databasePath, openDatabase, rememberCatalog } from "../src/server/db.ts";
-import { startCatalog, updateCatalog } from "../src/server/startup.ts";
+import { reloadFiles, startCatalog, updateCatalog } from "../src/server/startup.ts";
 import { galleryReady } from "../src/server/vision/gallery.ts";
 import { useTestDatabase } from "./helpers.ts";
 
@@ -43,6 +43,15 @@ describe("catálogo al arrancar", () => {
     updateCatalog(100);
     expect(names()).toBe(1);
     updateCatalog(300);
+    expect(names()).toBe(0);
+  });
+
+  it("a mitad de un despliegue, el panel de la versión vieja no puede reponer su catálogo", () => {
+    updateCatalog(200);
+    change();
+    expect(() => reloadFiles(100)).toThrow(/versión nueva/);
+    expect(names()).toBe(1);
+    reloadFiles(200);
     expect(names()).toBe(0);
   });
 

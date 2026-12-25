@@ -35,6 +35,19 @@ El orden importa: la app no deja crear una cuenta con un nombre que ya está en 
 
 Si algún día vuelves a una versión anterior a la moderación (24 de diciembre de 2026), ten en cuenta que esa muestra todo, también lo rechazado, hasta que publiques otra vez una nueva.
 
+## Agregar un perfume
+
+En **Moderación**, abre **Agregar perfumes**. Desde el celular también se puede.
+
+1. **Casa.** Elige una de la lista. Si es nueva, di si es árabe o de originales.
+2. **Nombre**, sin la casa ni los mililitros. Si sabes para quién es, la concentración o el año, ponlos.
+3. **Página del perfume**, en la marca o en una tienda. La ficha la cita como fuente.
+4. **Notas.** Pégalas en español o en inglés, separadas por comas. Si la app no conoce alguna, te dice cuál.
+5. **Foto.** Mantén presionada la foto en la tienda, elige «Copiar dirección de la imagen» y pégala. Debajo ves cómo queda.
+6. **Dupe**, si tiene. Elige el otro perfume y pega la página o el video que lo llama dupe, clon o inspirado en el original.
+
+Sale en el sitio al instante. Para arreglar algo, usa **Corregir esta ficha** en su página o la lista al final del formulario. Los que ya venían con el sitio se corrigen en los archivos de `data/`.
+
 ## Enviar correos
 
 Del buzón de contacto salen los mensajes del formulario y los enlaces para recuperar la contraseña. Mientras falte la contraseña del buzón, `/contacto` solo muestra el correo y nadie puede recuperar su cuenta. Para activarlo:

@@ -2,6 +2,7 @@ import { InferenceSession, Tensor } from "onnxruntime-node";
 import sharp, { type Sharp } from "sharp";
 import { colorProfile } from "./color.ts";
 import { type Fingerprint, MODEL, modelPath, unit } from "./fingerprint.ts";
+import { MAX_PIXELS } from "./types.ts";
 
 const SIDE = 224;
 const MEAN = [0.485, 0.456, 0.406];
@@ -39,7 +40,7 @@ const framed = (image: Buffer) => sharp(image).resize(SIDE, SIDE, { fit: "contai
 
 /** Huella de una foto del catálogo. */
 export async function catalogFingerprint(photo: Uint8Array): Promise<Fingerprint> {
-  const bottle = await cropped(await sharp(photo).flatten({ background: WHITE }).toBuffer(), 12);
+  const bottle = await cropped(await sharp(photo, { limitInputPixels: MAX_PIXELS }).flatten({ background: WHITE }).toBuffer(), 12);
   return { shape: await shapeOf(framed(bottle)), color: await colorProfile(bottle) };
 }
 

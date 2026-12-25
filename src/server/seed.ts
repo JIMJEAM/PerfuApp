@@ -4,9 +4,11 @@ import { ARAB_PERFUMES } from "../../data/arab-perfumes.ts";
 import { DUPES, SOURCES } from "../../data/dupes.ts";
 import { ARAB_HOUSES, PERFUMES } from "../../data/perfumes.ts";
 import { HIDDEN, VIDEOS } from "../../data/videos.ts";
+import { slugify } from "../core/text.ts";
+import { restoreAdded } from "./added-store.ts";
 import { brandInput, loadBrands } from "./brands.ts";
 import { catalogChanged, transaction } from "./db.ts";
-import { insertNotes, perfumeSlug, upsertPerfume } from "./ingest.ts";
+import { insertNotes, type PerfumeInput, perfumeSlug, upsertPerfume } from "./ingest.ts";
 import { queueUnreviewed } from "./moderation.ts";
 import { loadScento } from "./scento.ts";
 import { parseVideoUrl, youtubeThumbnail } from "./videos/links.ts";
@@ -24,49 +26,57 @@ function videoLink(url: string) {
 
 const words = (list: string) => list.split(" ").filter(Boolean);
 
+/** Las fichas de `data/`, por slug. Lo escrito a mano manda; luego Scento, y de las marcas entra lo que falta. */
+function dataPerfumes(brands: ReturnType<typeof loadBrands>): Map<string, PerfumeInput> {
+  const perfumes = new Map<string, PerfumeInput>();
+  for (const p of PERFUMES) {
+    perfumes.set(perfumeSlug(p.house, p.name), {
+      house: p.house,
+      country: ARAB_HOUSES[p.house],
+      isArab: p.house in ARAB_HOUSES,
+      name: p.name,
+      nameAr: p.ar,
+      year: p.year,
+      concentration: p.concentration,
+      gender: p.gender,
+      notes: { top: words(p.top), heart: words(p.heart), base: words(p.base) },
+      seasons: p.seasons,
+      verified: !p.unverified,
+      source: "editorial",
+    });
+  }
+  for (const p of ARAB_PERFUMES) {
+    perfumes.set(perfumeSlug(p.house, p.name), {
+      house: p.house,
+      country: ARAB_HOUSES[p.house],
+      isArab: true,
+      name: p.name,
+      year: p.year,
+      gender: p.gender,
+      notes: { top: words(p.top), heart: words(p.heart), base: words(p.base) },
+      seasons: [],
+      verified: !p.unverified,
+      source: p.source,
+    });
+  }
+  for (const p of [...loadScento(), ...brands.map(brandInput)]) {
+    const slug = perfumeSlug(p.house, p.name);
+    if (!perfumes.has(slug)) perfumes.set(slug, p);
+  }
+  return perfumes;
+}
+
 /** Idempotente: actualiza el catálogo editorial sin tocar cuentas, reseñas, votos ni los videos que llegaron por otra vía. */
 export function seedDatabase(db: DatabaseSync): { perfumes: number; dupes: number; videos: number } {
   return transaction(db, () => {
     insertNotes(db);
-    for (const p of PERFUMES) {
-      upsertPerfume(db, {
-        house: p.house,
-        country: ARAB_HOUSES[p.house],
-        isArab: p.house in ARAB_HOUSES,
-        name: p.name,
-        nameAr: p.ar,
-        year: p.year,
-        concentration: p.concentration,
-        gender: p.gender,
-        notes: { top: words(p.top), heart: words(p.heart), base: words(p.base) },
-        seasons: p.seasons,
-        verified: !p.unverified,
-        source: "editorial",
-      });
-    }
-    for (const p of ARAB_PERFUMES) {
-      upsertPerfume(db, {
-        house: p.house,
-        country: ARAB_HOUSES[p.house],
-        isArab: true,
-        name: p.name,
-        year: p.year,
-        gender: p.gender,
-        notes: { top: words(p.top), heart: words(p.heart), base: words(p.base) },
-        seasons: [],
-        verified: !p.unverified,
-        source: p.source,
-      });
-    }
-    // Lo escrito a mano manda; luego Scento, y de las marcas entra lo que falta.
-    const loaded = new Set([...PERFUMES, ...ARAB_PERFUMES].map((p) => perfumeSlug(p.house, p.name)));
     const brands = loadBrands();
-    for (const p of [...loadScento(), ...brands.map(brandInput)]) {
-      const slug = perfumeSlug(p.house, p.name);
-      if (loaded.has(slug)) continue;
-      loaded.add(slug);
-      upsertPerfume(db, p);
-    }
+    const perfumes = dataPerfumes(brands);
+    // De sus casas también mandan los archivos, aunque antes se escribieran en el panel: `upsertPerfume` solo suma.
+    const houses = new Map([...perfumes.values()].reverse().map((p) => [slugify(p.house), p.house]));
+    const reset = db.prepare("UPDATE houses SET name = ?, is_arab = 0, country = NULL WHERE slug = ?");
+    for (const [slug, name] of houses) reset.run(name, slug);
+    for (const p of perfumes.values()) upsertPerfume(db, p);
 
     const find = db.prepare("SELECT id FROM perfumes WHERE slug = ?");
     const idOf = (slug: string) => {
@@ -95,6 +105,8 @@ export function seedDatabase(db: DatabaseSync): { perfumes: number; dupes: numbe
       }
     }
 
+    restoreAdded(db, perfumes);
+
     queueUnreviewed(db);
     db.exec("DELETE FROM perfume_videos WHERE origin = 'curado'; DELETE FROM hidden_videos;");
     const hide = db.prepare("INSERT OR IGNORE INTO hidden_videos (platform, external_id) VALUES (?, ?)");
@@ -115,6 +127,6 @@ export function seedDatabase(db: DatabaseSync): { perfumes: number; dupes: numbe
     });
     deleteUnusedVideos(db);
     catalogChanged(db);
-    return { perfumes: loaded.size, dupes: DUPES.length, videos: VIDEOS.length };
+    return { perfumes: perfumes.size, dupes: DUPES.length, videos: VIDEOS.length };
   });
 }

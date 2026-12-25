@@ -1,9 +1,13 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
+import { saveAdded } from "../src/server/added.ts";
+import { createSession, registerUser, SESSION_COOKIE } from "../src/server/auth.ts";
+import { getDb } from "../src/server/db.ts";
 import { MODEL, modelPath } from "../src/server/vision/fingerprint.ts";
 
 /**
@@ -50,7 +54,7 @@ if (existsSync(modelPath())) {
 const { PERFUAPP_DB: _, VISION_PROVIDER: __, OPENROUTER_API_KEY: ___, ...env } = process.env;
 const server = spawn(process.execPath, ["server.js"], {
   cwd: folder,
-  env: { ...env, NODE_ENV: "production", PORT: String(PORT), HOSTNAME: "127.0.0.1" },
+  env: { ...env, NODE_ENV: "production", PORT: String(PORT), HOSTNAME: "127.0.0.1", MODERATORS: "prueba" },
   stdio: "inherit",
 });
 const closed = new Promise((resolve) => server.once("exit", resolve));
@@ -59,6 +63,14 @@ try {
   check(existsSync(join(data, "perfuapp.db")), "la base queda fuera de la carpeta del despliegue");
   const search = await fetch(`${SITE}/api/search?q=oddysey`).then((r) => r.text());
   check(search.includes("armaf-odyssey"), "el buscador encuentra Odyssey con una errata");
+
+  process.env.PERFUAPP_DB = join(data, "perfuapp.db");
+  const cookie = `${SESSION_COOKIE}=${createSession((await registerUser("prueba", randomUUID()))!.id)}`;
+  saveAdded({ house: "Lattafa", name: "Perfume de prueba", notes: { top: ["rosa"], heart: [], base: [] }, source: "https://example.com" });
+  getDb().close();
+  for (const path of ["", "/perfumes", "/perfumes/lattafa-perfume-de-prueba"]) {
+    check((await fetch(`${SITE}/moderacion${path}`, { headers: { cookie } })).status === 200, `quien modera puede abrir /moderacion${path}`);
+  }
 
   const www = await visit("www.perfuapp.example", "/perfumes?q=asad");
   check(www.status === 308 && www.location === "https://perfuapp.example/perfumes?q=asad", "www lleva a la misma página sin www");

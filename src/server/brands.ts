@@ -74,8 +74,13 @@ const FILLER = new Set(
   ),
 );
 
-/** Las notas que nombra un trozo de texto. Lo que no se reconoce va a `unknown`, para completar el diccionario. */
-export function notesIn(text: string, { list, unknown }: { list: boolean; unknown?: (item: string) => void }): string[] {
+/**
+ * Las notas que nombra un trozo de texto. Lo que no se reconoce va a `unknown`, para completar el diccionario; con `strict`,
+ * también si solo sobra una palabra.
+ */
+export function notesIn(
+  text: string, { list, strict = false, unknown }: { list: boolean; strict?: boolean; unknown?: (item: string) => void },
+): string[] {
   const found: string[] = [];
   for (const item of text.split(/[,;.•|/+&–—\n()]|\s-\s|\band\b|\bwith\b/i)) {
     const said = stems(item);
@@ -94,13 +99,14 @@ export function notesIn(text: string, { list, unknown }: { list: boolean; unknow
       else left.push(said[i]!);
       i += size || 1;
     }
+    const strange = left.some((w) => !FILLER.has(w));
     // Una errata en una lista («Pathouli»), no en una frase, donde cualquier palabra podría parecerse a algo.
     if (list && found.length === before) {
       const typed = said.join(" ");
       const near = typed.length >= 6 ? [...phrases.keys()].find((p) => editDistance(p, typed, 1) <= 1) : undefined;
       if (near) found.push(phrases.get(near)!);
-      else if (left.some((w) => !FILLER.has(w))) unknown?.(typed);
-    }
+      else if (strange) unknown?.(typed);
+    } else if (strict && strange) unknown?.(said.join(" "));
   }
   return [...new Set(found)];
 }

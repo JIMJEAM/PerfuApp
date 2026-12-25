@@ -97,7 +97,7 @@ Los que lleguen sin título se guardan en `enlaces.sin-titulo.txt` para completa
 
 ## De dónde salen los perfumes
 
-Son 1641, de 82 casas.
+Son 1641, de 82 casas, más los que se agreguen desde el panel.
 
 - **1255 fichas de los catálogos públicos de ocho marcas árabes** (Armaf, Lattafa, Afnan, Maison Alhambra, Rasasi, Zimaya, Paris Corner y Khadlaj), en `data/brand-perfumes.json`. Cada ficha enlaza a la página de la marca. En 124 la marca no dice las notas: la ficha lo avisa y no calcula parecidos.
 - **82 fichas propias**, en `data/perfumes.ts`. Las que tienen notas poco documentadas lo avisan.
@@ -120,6 +120,8 @@ Desde el 24 de diciembre de 2026 varias tiendas de marcas piden comprobar que qu
 
 ## Agregar perfumes, dupes o videos
 
-Edita `data/perfumes.ts`, `data/arab-perfumes.ts`, `data/dupes.ts` o `data/videos.ts` y ejecuta `npm run db:seed`. Si agregas perfumes con foto, ejecuta también `npm run fotos:preparar`. En el sitio publicado el cambio entra con el siguiente `git push`. Cada par de dupes necesita al menos una fuente pública que presente al árabe como dupe, clon, inspirado en ese original o alternativa a él. No cuenta si solo le ve un estilo parecido o aclara que no es un clon suyo. Tras agregar un perfume, `npm run videos:canales` busca videos suyos entre lo ya publicado. Quitar una línea de `VIDEOS` quita ese video, salvo que también lo haya traído un canal: para eso está `HIDDEN`. Quitar un par, o una de sus fuentes, quita la cita. Quitar un perfume no borra el que ya está en la base.
+**Desde el sitio.** Quien modera tiene en **Moderación → Agregar perfumes** un formulario para sumar un perfume, con sus notas, su foto y su dupe, sin tocar el código. Sale al instante y ahí mismo se corrige o se borra. Los pasos están en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
+**Desde los archivos.** Sirve para cargar muchos a la vez y para corregir los que ya vienen en `data/`. Edita `data/perfumes.ts`, `data/arab-perfumes.ts`, `data/dupes.ts` o `data/videos.ts` y ejecuta `npm run db:seed`. Si agregas perfumes con foto, ejecuta también `npm run fotos:preparar`. En el sitio publicado el cambio entra con el siguiente `git push`. Cada par de dupes necesita al menos una fuente pública que presente al árabe como dupe, clon, inspirado en ese original o alternativa a él. No cuenta si solo le ve un estilo parecido o aclara que no es un clon suyo. Tras agregar un perfume, `npm run videos:canales` busca videos suyos entre lo ya publicado. Quitar una línea de `VIDEOS` quita ese video, salvo que también lo haya traído un canal: para eso está `HIDDEN`. Quitar un par, o una de sus fuentes, quita la cita. Quitar un perfume no borra el que ya está en la base.
 
 La arquitectura y el cálculo del porcentaje están en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).

@@ -70,6 +70,19 @@ Lo que escribe la gente está «en espera», «publicada» o «rechazada» (`src
 
 Para quitar un video que trajo un canal o la búsqueda está `HIDDEN` en `data/videos.ts`: vale para todas las fichas.
 
+## Perfumes agregados desde el panel
+
+`/moderacion/perfumes` guarda lo que se escribió en `added_perfumes` y con eso arma la ficha, igual que con una línea de `data/` (`src/server/added.ts` y `added-store.ts`).
+
+- **Sobreviven a cada versión.** Cargar el catálogo deja solo las fotos y las fuentes de `data/`; después `restoreAdded` vuelve a poner las del panel. Si un perfume está en los dos sitios, manda el panel.
+- **Notas.** Se escriben libres, en español o en inglés, y `typed-notes.ts` las convierte en las de `data/notes.ts`. Si no entiende algo, no guarda nada y propone la más parecida. Otras formas de llamarlas van en `ALSO_CALLED`.
+- **Casas.** Si una casa ya tiene perfumes en `data/`, de ahí sale si es árabe. De una nueva lo dice quien la escribe, y si lo corrige cambia para todos sus perfumes.
+- **Repetidos.** No deja agregar uno que ya está («9 PM» y «9pm» son el mismo) y pregunta si otro de la casa se llama casi igual.
+- **Dupes.** Solo une un árabe con un original, y pide la página que lo dice.
+- **Videos.** Al agregarlo recibe los que los canales ya habían traído a la ficha de otro de su línea y también lo nombran. Como nadie revisó si su nombre se confunde con otra cosa, los títulos deben decir también la casa.
+- **Foto.** Se enlaza, no se guarda. La app la descarga una vez para calcular su huella y que la búsqueda por foto lo reconozca. Si no puede, lo intenta en el siguiente arranque.
+- **Borrar** quita también sus reseñas, sus videos y su lugar en las colecciones. Si el perfume ya viene también en `data/`, solo quita lo del panel y queda esa ficha con todo lo demás. Para eso vuelve a cargar `data/`, y lo hace una función que deja lista el arranque: las páginas compiladas no pueden abrir esos archivos. Cambiarle el nombre conserva todo eso, pero cambia su dirección, y la anterior deja de existir.
+
 ## Límites conocidos
 
 - **Una sola máquina.** Para varias instancias hay que pasar a Postgres y llevar `rate-limit.ts` a un almacén compartido. El SQL está concentrado en `src/server/`.

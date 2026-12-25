@@ -1,5 +1,6 @@
 export type Layer = "top" | "heart" | "base";
 export type Gender = "M" | "F" | "U";
+export const CONCENTRATIONS = ["EDP", "EDT", "EDC", "Parfum", "Extrait", "Elixir"] as const;
 export type Season = "primavera" | "verano" | "otono" | "invierno";
 
 export interface PerfumeNote {

@@ -292,3 +292,21 @@ export const NOTES: Record<string, [es: string, en: string, accords: Record<stri
   castoreo: ["Castóreo", "Castoreum", { cuero: 0.7, almizcle: 0.3 }],
   "notas-animales": ["Notas animales", "Animalic Notes", { almizcle: 0.5, cuero: 0.5 }],
 };
+
+/** Otras formas de llamarlas en español. Sirven a quien escribe las notas de un perfume en el panel. */
+export const ALSO_CALLED: Record<string, string> = {
+  // Frutas
+  melocoton: "durazno", albaricoque: "chabacano", mora: "zarzamora", arandano: "arandano-azul", casis: "grosella-negra", grosella: "grosella-negra",
+  "manzana verde": "manzana", "manzana roja": "manzana", "bayas rojas": "frutos-rojos", citricos: "notas-citricas", frutas: "notas-frutales", banana: "platano",
+  // Flores y hierbas
+  "flor de naranjo": "flor-de-azahar", azahar: "flor-de-azahar", tuberosa: "nardo", muguete: "lirio-de-los-valles", "lirio del valle": "lirio-de-los-valles",
+  "raiz de iris": "iris", "raiz de lirio": "iris", flores: "notas-florales", "rosa de damasco": "rosa", "rosa turca": "rosa", "rosa bulgara": "rosa",
+  "jazmin sambac": "jazmin", "notas de te": "te",
+  // Dulces y especias
+  "vainilla de madagascar": "vainilla", "vainilla bourbon": "vainilla", "notas dulces": "notas-golosas", nuez: "nueces", pistacho: "pistache",
+  pimienta: "pimienta", "notas especiadas": "especias",
+  // Maderas, ámbar y almizcle
+  madera: "maderas", "notas amaderadas": "maderas", "madera de cedro": "cedro", "madera de sandalo": "sandalo", "madera de oud": "oud", "madera de agar": "oud",
+  "madera de guayaco": "guayaco", "madera de cachemira": "cashmeran", cachemira: "cashmeran", "madera de ambar": "amberwood", "ambar blanco": "ambar",
+  "almizcle blanco": "almizcle", ante: "gamuza", "agua de mar": "notas-marinas", "sal de mar": "sal-marina",
+};

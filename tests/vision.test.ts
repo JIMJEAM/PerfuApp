@@ -9,6 +9,7 @@ import { closeLabelReader, readLabel } from "../src/server/vision/label.ts";
 import { isSure, matchGuesses } from "../src/server/vision/match.ts";
 import { openRouterProvider } from "../src/server/vision/openrouter.ts";
 import { openPhoto } from "../src/server/vision/photo.ts";
+import { catalogFingerprint } from "../src/server/vision/look.ts";
 import { LimitError, MAX_PIXELS, UnreadableImageError, type VisionGuess, type VisionProvider } from "../src/server/vision/types.ts";
 import { useTestDatabase } from "./helpers.ts";
 
@@ -194,6 +195,7 @@ describe("respaldo", () => {
     const huge = await sharp({ create: { width: side, height: side, channels: 3, background: "#777" } }).png().toBuffer();
     expect(huge.length).toBeLessThan(1024 * 1024);
     await expect(openPhoto(huge)).rejects.toThrow(UnreadableImageError);
+    await expect(catalogFingerprint(huge)).rejects.toThrow(/pixel limit/);
   });
 
   it("todos ven la foto derecha y sin datos ocultos", async () => {

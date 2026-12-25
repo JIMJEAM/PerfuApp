@@ -1,7 +1,8 @@
 import { moderators } from "./auth.ts";
-import { getDb, transaction } from "./db.ts";
+import { getDb, onReload, transaction } from "./db.ts";
 import { mailServer } from "./mail.ts";
 import { seedDatabase } from "./seed.ts";
+import { lookAtAdded } from "./vision/added.ts";
 import { downloadModel } from "./vision/fingerprint.ts";
 import { loadFingerprints } from "./vision/gallery.ts";
 import { visionProviders } from "./vision/index.ts";
@@ -15,6 +16,21 @@ const later = (run: () => void) => void setTimeout(run, RETRY).unref();
 /** Cuándo se compiló esta versión (lo escribe `next.config.ts`). En desarrollo, nada: el catálogo se carga siempre. */
 const builtAt = () => (process.env.NODE_ENV === "production" && Number(process.env.BUILT_AT)) || null;
 
+const loadedVersion = () =>
+  Number((getDb().prepare("SELECT value FROM settings WHERE key = ?").get(VERSION) as { value: string } | undefined)?.value ?? 0);
+
+function loadCatalog(): number {
+  const { perfumes } = seedDatabase(getDb());
+  loadFingerprints(getDb());
+  return perfumes;
+}
+
+/** Para el panel, que al borrar un perfume que también está en `data/` necesita la ficha de ahí. */
+export function reloadFiles(built = builtAt()): void {
+  if (built !== null && loadedVersion() > built) throw new Error("Se está publicando una versión nueva: hay que repetirlo en un momento.");
+  loadCatalog();
+}
+
 /**
  * Pone al día el catálogo al arrancar: el alojamiento enciende el servidor directamente, sin `npm run db:seed`. Cada
  * compilación lo hace una vez; así la app despierta rápido después de un rato sin visitas. Durante un despliegue puede
@@ -22,16 +38,12 @@ const builtAt = () => (process.env.NODE_ENV === "production" && Number(process.e
  */
 export function updateCatalog(built = builtAt()): void {
   const db = getDb();
-  const isLoaded = () => {
-    const loaded = db.prepare("SELECT value FROM settings WHERE key = ?").get(VERSION) as { value: string } | undefined;
-    return built !== null && Number(loaded?.value) >= built;
-  };
+  const isLoaded = () => built !== null && loadedVersion() >= built;
   if (isLoaded()) return;
   transaction(db, () => {
     // Otra versión pudo cargar el suyo mientras esta esperaba su turno.
     if (isLoaded()) return;
-    const { perfumes } = seedDatabase(db);
-    loadFingerprints(db);
+    const perfumes = loadCatalog();
     if (built !== null) db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(VERSION, String(built));
     console.log(`Catálogo listo: ${perfumes} perfumes.`);
   });
@@ -50,6 +62,7 @@ function hasCatalog(): boolean {
  * para que el alojamiento la encienda otra vez: Next.js no repite el arranque y se quedaría respondiendo errores.
  */
 export function startCatalog(update: () => void = updateCatalog, quit: () => void = () => process.exit(1)): void {
+  onReload(reloadFiles);
   try {
     update();
   } catch (error) {
@@ -88,5 +101,7 @@ export async function prepareVision(env: NodeJS.ProcessEnv = process.env): Promi
   } catch (error) {
     console.error("[vision] no se pudo descargar el modelo:", why(error));
     later(() => void prepareVision(env));
+    return;
   }
+  await lookAtAdded(env);
 }

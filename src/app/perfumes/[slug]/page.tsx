@@ -9,6 +9,7 @@ import { ShortVideos } from "@/components/short-videos.tsx";
 import { ACCORDS } from "@/core/accords.ts";
 import { noteCredit, photoCredit } from "@/core/credit.ts";
 import type { Layer, Season } from "@/core/types.ts";
+import { isAdded } from "@/server/added.ts";
 import { isModerator } from "@/server/auth.ts";
 import { getPerfume as loadPerfume, type PerfumeDetail } from "@/server/catalog.ts";
 import { collectionStatus, getReviews, ownReview, RATING_KEYS, type RatingKey } from "@/server/community.ts";
@@ -103,6 +104,7 @@ export default async function PerfumePage({ params }: Props) {
           ) : (
             <LoginPrompt next={path} action="guardarlo en tu colección" />
           )}
+          {isModerator(user) && isAdded(perfume.id) && <p><Link href={`/moderacion${path}`}>Corregir esta ficha</Link></p>}
           <h2>Notas</h2>
           <dl className="pyramid">
             {LAYERS.map(([layer, label]) => {

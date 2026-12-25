@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import {
   choosePassword, collect, confirmAccountEmail, contact, enter, type FormState, recover, review, saveEmail, suggestVideo, voteDupe,
 } from "../app/actions.ts";
@@ -11,9 +11,14 @@ import { parseVideoUrl } from "../server/videos/links.ts";
 
 const EMPTY: FormState = {};
 
-function Result({ state }: { state: FormState }) {
+export function Result({ state }: { state: FormState }) {
+  const message = useRef<HTMLParagraphElement>(null);
+  // Con el teclado se envía desde cualquier campo, y el aviso puede quedar fuera de la pantalla.
+  useEffect(() => {
+    if (state.error) message.current?.scrollIntoView({ block: "nearest" });
+  }, [state]);
   return (
-    <p className={state.error ? "form-error" : "form-ok"} role="status">
+    <p ref={message} className={state.error ? "form-error" : "form-ok"} role="status">
       {state.error ?? state.ok ?? ""}
     </p>
   );

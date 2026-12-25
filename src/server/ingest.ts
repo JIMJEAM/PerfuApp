@@ -55,7 +55,7 @@ export function upsertPerfume(db: DatabaseSync, input: PerfumeInput): number {
     .prepare(
       `INSERT INTO perfumes (slug, house_id, name, name_ar, year, concentration, gender, notes_verified, source)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(slug) DO UPDATE SET name = excluded.name, name_ar = excluded.name_ar, year = excluded.year,
+       ON CONFLICT(slug) DO UPDATE SET house_id = excluded.house_id, name = excluded.name, name_ar = excluded.name_ar, year = excluded.year,
          concentration = excluded.concentration, gender = excluded.gender,
          notes_verified = excluded.notes_verified, source = excluded.source
        RETURNING id`,

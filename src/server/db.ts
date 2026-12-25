@@ -173,6 +173,17 @@ const MIGRATIONS = [
   ) WITHOUT ROWID;
   CREATE INDEX email_links_user ON email_links(user_id);
   `,
+  // Lo que agrega quien modera. Va aparte porque cargar el catálogo deja solo las fotos y las fuentes de `data/`: de aquí se
+  // vuelve a poner. `data` es un `AddedPerfume`; `pair_id`, el perfume del que es dupe o que es dupe suyo; `in_data` dice si
+  // el perfume viene también en `data/`.
+  `
+  CREATE TABLE added_perfumes (
+    perfume_id INTEGER PRIMARY KEY REFERENCES perfumes(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    pair_id INTEGER REFERENCES perfumes(id) ON DELETE SET NULL, pair_url TEXT,
+    in_data INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {
@@ -266,9 +277,17 @@ function remember<T>(db: DatabaseSync, key: string, version: string, compute: ()
   return value;
 }
 
-const store = globalThis as { __perfuappDb?: DatabaseSync };
+const store = globalThis as { __perfuappDb?: DatabaseSync; __perfuappReload?: () => void };
 
 /** Conexión única del proceso; sobrevive a la recarga en caliente de desarrollo. */
 export function getDb(): DatabaseSync {
   return (store.__perfuappDb ??= openDatabase(databasePath()));
+}
+
+/** El arranque deja aquí cómo volver a cargar `data/`: las páginas compiladas no pueden abrir esos archivos. */
+export const onReload = (reload: () => void) => void (store.__perfuappReload = reload);
+
+export function reloadCatalog(): void {
+  if (!store.__perfuappReload) throw new Error("La app todavía no ha arrancado.");
+  store.__perfuappReload();
 }
