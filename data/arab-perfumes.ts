@@ -119,6 +119,7 @@ const rows: Row[] = [
   ["Armaf", "Dubai Nights Midnight", "M", null, "bergamota notas-citricas", "flor-de-azahar", "ambar pachuli", "https://armaf.com/products/dubai-nights-midnight-spr", true],
   ["Maison Alhambra", "Glacier Le Noir", "M", 2024, "cardamomo", "lavanda iris", "vainilla maderas", "https://www.intenseoud.com/en-au/products/glacier-le-noir-eau-de-parfum-spray-100ml-3-4-oz-by-maison-alhambra", true],
   ["Maison Alhambra", "Glacier Bella", "F", 2024, "pera", "bergamota", "vainilla", "https://soghaat.co.uk/products/glacier-bella-100ml-edp-by-maison-alhambra", true],
+  ["King of Kings", "Royal Crown", "U", null, "bergamota naranja limon", "notas-frutales", "amberwood azafran ambar-gris almizcle", "https://theperfumespot.com/royal-crown-by-king-of-kings-3-4-oz-parfum-spray-for-unisex/"],
 ];
 
 export const ARAB_PERFUMES: ArabPerfume[] = rows.map(([house, name, gender, year, top, heart, base, page, unverified]) => ({

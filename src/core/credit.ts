@@ -7,6 +7,8 @@ const SITES: Record<string, string> = {
   "scento.com": "Scento Team, scento.com",
   "intenseoud.com": "Intense Oud",
   "soghaat.co.uk": "Soghaat",
+  "theperfumespot.com": "The Perfume Spot",
+  "emiratesoud.co.uk": "Emirates Oud",
 };
 
 /** A quién se citan las notas de una ficha. Null si las escribió PerfuApp. `openData`: es el catálogo CC BY de Scento. */

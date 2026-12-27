@@ -36,6 +36,7 @@ export const SOURCES = {
   bobbyVizual: { name: "Bobby Vizual (YouTube)", url: "https://www.youtube.com/shorts/DSAfaG5qTQU" },
   ronnie: { name: "RonnieFragrances (YouTube)", url: "https://www.youtube.com/shorts/tpLON9SMJwQ" },
   angelsShareVideo: { name: "Comparativa en YouTube", url: "https://www.youtube.com/watch?v=FXaHJ8DrXfA" },
+  perfuadictos: { name: "Perfuadictosreal (Facebook)", url: "https://www.facebook.com/reel/2146233286254095/" },
   honestReviews: { name: "HonestReviews (YouTube)", url: "https://www.youtube.com/watch?v=U6zmOOCW0tU" },
 };
 
@@ -52,8 +53,9 @@ export const DUPES: [original: string, dupe: string, sources: SourceId[]][] = [
   ["creed-silver-mountain-water", "armaf-club-de-nuit-sillage", ["fragplace", "hoja"]],
   ["creed-millesime-imperial", "armaf-club-de-nuit-milestone", ["hoja"]],
   ["maison-francis-kurkdjian-baccarat-rouge-540", "armaf-club-de-nuit-untold", ["hoja", "christopherLee", "perfumolatra"]],
-  ["maison-francis-kurkdjian-baccarat-rouge-540", "lattafa-ana-abiyedh-rouge", ["sensa", "hoja"]],
-  ["maison-francis-kurkdjian-baccarat-rouge-540", "al-haramain-amber-oud-rouge", ["christopherLee"]],
+  ["maison-francis-kurkdjian-baccarat-rouge-540", "lattafa-ana-abiyedh-rouge", ["sensa", "hoja", "perfuadictos"]],
+  ["maison-francis-kurkdjian-baccarat-rouge-540", "al-haramain-amber-oud-rouge", ["christopherLee", "perfuadictos"]],
+  ["maison-francis-kurkdjian-baccarat-rouge-540", "king-of-kings-royal-crown", ["perfuadictos"]],
   ["maison-francis-kurkdjian-baccarat-rouge-540-extrait", "al-haramain-amber-oud-ruby-edition", ["hoja"]],
   ["maison-francis-kurkdjian-grand-soir", "lattafa-eternal-oud", ["fragplace", "hoja"]],
   ["dior-sauvage", "maison-alhambra-salvo", ["hoja"]],

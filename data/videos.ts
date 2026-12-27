@@ -99,5 +99,5 @@ export const VIDEOS: [url: string, channel: string, date: string | null, title: 
   // Otros
   ["https://www.youtube.com/shorts/pd5qkT-I7YI", "Senda Olfativa", "2026-06-03", "Mejores Dupes de Erba Pura: Bharara King y Al Haramain Amber Oud Gold", ["xerjoff-erba-pura", "al-haramain-amber-oud-gold-edition"]],
   // Alternativas a Baccarat Rouge 540
-  ["https://www.facebook.com/reel/2146233286254095/", "Perfuadictosreal", null, "Alternativas económicas al Baccarat Rouge 540", ["maison-francis-kurkdjian-baccarat-rouge-540"]],
+  ["https://www.facebook.com/reel/2146233286254095/", "Perfuadictosreal", null, "Alternativas a Baccarat Rouge 540: Amber Oud Rouge, Ana Abiyedh Rouge y Royal Crown", ["maison-francis-kurkdjian-baccarat-rouge-540", "al-haramain-amber-oud-rouge", "lattafa-ana-abiyedh-rouge", "king-of-kings-royal-crown", "lattafa-ana-abiyedh"]],
 ];

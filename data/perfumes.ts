@@ -28,6 +28,7 @@ export const ARAB_HOUSES: Record<string, string> = {
   Zimaya: "Emiratos Árabes Unidos",
   Orientica: "Emiratos Árabes Unidos",
   Khadlaj: "Emiratos Árabes Unidos",
+  "King of Kings": "Emiratos Árabes Unidos",
 };
 
 const FRIO: Season[] = ["otono", "invierno"];
