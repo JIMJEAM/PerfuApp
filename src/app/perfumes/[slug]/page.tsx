@@ -14,6 +14,7 @@ import { isModerator } from "@/server/auth.ts";
 import { getPerfume as loadPerfume, type PerfumeDetail } from "@/server/catalog.ts";
 import { collectionStatus, getReviews, ownReview, RATING_KEYS, type RatingKey } from "@/server/community.ts";
 import { findDupes } from "@/server/dupes.ts";
+import { houseSlug } from "@/server/houses.ts";
 import { googleShortVideosUrl, shortVideosFor } from "@/server/videos/index.ts";
 import { currentUser } from "../../session.ts";
 
@@ -102,7 +103,7 @@ export default async function PerfumePage({ params }: Props) {
           </div>}
         </div>
         <div className="perfume-main">
-          <Link href={`/perfumes?q=${encodeURIComponent(perfume.house)}`} className="house">{perfume.house}</Link>
+          <Link href={`/casas/${houseSlug(perfume.house)}`} className="house">{perfume.house}</Link>
           <h1>
             {perfume.name}
             {perfume.nameAr && <span className="arabic" lang="ar" dir="rtl">{perfume.nameAr}</span>}

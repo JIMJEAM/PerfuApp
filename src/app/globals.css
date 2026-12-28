@@ -78,7 +78,8 @@ input[type="range"]::-moz-range-thumb { width: 1.1rem; height: 1.1rem; border-ra
 .site-header nav { display: flex; gap: 1.25rem; }
 .site-header nav a, .account { text-decoration: none; padding-block: 0.5rem; }
 .site-header nav a:hover, a.account:hover { text-decoration: underline; }
-.site-search { position: relative; margin-left: auto; width: 19rem; }
+/* Se encoge antes de mandar «Entrar» a otro renglón. */
+.site-search { position: relative; margin-left: auto; flex: 1 1 11rem; max-width: 19rem; }
 .site-header .site-search input { background: var(--bottle-2); border-color: #4d6c5f; padding-right: 2.9rem; }
 .site-search input::placeholder { color: #a9beb4; }
 .camera { position: absolute; right: 0; top: 0; width: 2.75rem; height: 2.75rem; display: grid; place-items: center; }
@@ -212,6 +213,9 @@ form.account { display: flex; gap: 0.75rem; align-items: center; }
 .perfume .section { border-top: 1px solid var(--line); padding-block: 2rem; margin-top: 2rem; }
 .perfume .section + .section { margin-top: 0; }
 .match-list li + li { border-top: 1px solid var(--line); }
+.house-group { margin-top: 2rem; }
+.house-group > h2 { margin-bottom: 1rem; }
+.match-list.no-bottle a { grid-template-columns: 4.5rem minmax(0, 1fr) auto; }
 .match-list a { display: grid; grid-template-columns: 3rem 4.5rem minmax(0, 1fr) auto; gap: 0.25rem 1rem; align-items: center; padding: 0.7rem 0; text-decoration: none; }
 .match-list .blotter { width: 1.1rem; height: 3rem; justify-self: center; }
 .match-list a:hover strong { text-decoration: underline; text-underline-offset: 0.2em; }
@@ -297,7 +301,7 @@ details.shelf > summary { font: 600 1.35rem/1.2 var(--display); cursor: pointer;
   .site-header { row-gap: 0.35rem; }
   .site-header nav { justify-content: space-between; gap: 0.5rem; font-size: 0.95rem; }
   .account { margin-left: auto; }
-  .site-search { order: 2; width: 100%; margin-left: 0; }
+  .site-search { order: 2; flex: none; width: 100%; max-width: none; margin-left: 0; }
   .finder-controls, .compare-pickers { grid-template-columns: minmax(0, 1fr); }
   .rack { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-height: 0; }
   .finder .hang-original { width: 100%; min-height: 0; grid-template-columns: auto 1fr; column-gap: 1rem; justify-content: start; align-content: center; }
@@ -319,6 +323,8 @@ details.shelf > summary { font: 600 1.35rem/1.2 var(--display); cursor: pointer;
   .versus-score { grid-column: 1 / -1; order: -1; }
   .match-list a { grid-template-columns: 3rem 4rem minmax(0, 1fr); }
   .match-list a > :nth-child(4) { grid-column: 3; }
+  .match-list.no-bottle a { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .match-list.no-bottle a > :nth-child(3) { grid-column: 2; }
   .directory > li, .inline-form { grid-template-columns: minmax(0, 1fr); }
   .player-body { grid-template-columns: minmax(0, 1fr); }
   .player iframe { height: min(68dvh, calc((100vw - 1rem) * 16 / 9)); justify-self: center; }

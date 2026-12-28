@@ -38,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <nav aria-label="Principal">
             {waiting && <Link href="/moderacion">Moderación <span className="count">{waiting.reviews + waiting.videos}</span></Link>}
             <Link href="/perfumes">Explorar</Link>
+            <Link href="/casas">Casas</Link>
             <Link href="/dupes">Dupes árabes</Link>
             <Link href="/comparar">Comparar</Link>
             <Link href="/coleccion">Mi colección</Link>
