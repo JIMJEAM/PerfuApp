@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { breadcrumbs, itemList, JsonLd } from "@/components/json-ld.tsx";
 import { PerfumeRow } from "@/components/perfume-row.tsx";
 import { findDupes } from "@/server/dupes.ts";
 import { getHouse, HOUSE_WORTH_LISTING, housePerfumes, type House } from "@/server/houses.ts";
@@ -51,6 +52,12 @@ export default async function HousePage({ params, searchParams }: Props) {
   const matches = bestMatches(house);
   return (
     <div className="wrap section">
+      <JsonLd
+        graph={[
+          breadcrumbs(["Casas", "/casas"], [house.name, `/casas/${house.slug}`]),
+          itemList(items.map((p) => [p.name, `/perfumes/${p.slug}`]), (page - 1) * PAGE),
+        ]}
+      />
       <p><Link href="/casas">Todas las casas</Link></p>
       <h1>{matches.length > 0 ? `${house.name} y sus dupes árabes` : `Perfumes ${house.name}`}</h1>
       <p className="muted">{counted(house.count)} en el catálogo</p>

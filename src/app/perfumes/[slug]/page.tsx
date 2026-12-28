@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { accordNames, Blotter } from "@/components/blotter.tsx";
 import { Bottle } from "@/components/bottle.tsx";
+import { breadcrumbs, JsonLd } from "@/components/json-ld.tsx";
 import { CollectionButtons, LoginPrompt, ReviewForm, SuggestVideoForm } from "@/components/forms.tsx";
 import { ShortVideos } from "@/components/short-videos.tsx";
 import { ACCORDS } from "@/core/accords.ts";
@@ -63,14 +64,8 @@ export default async function PerfumePage({ params }: Props) {
   const seasons = inOrder.length === 4 ? "todo el año" : inWords.format(inOrder.map((s) => SEASON[s]));
   const facts = [perfume.concentration, perfume.gender && GENDER[perfume.gender], perfume.year, perfume.country].filter(Boolean).join(", ");
   const credit = noteCredit(perfume.source);
-  const site = process.env.SITE_URL || "http://localhost:3100";
-  const breadcrumbs = {
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Explorar perfumes", item: `${site}/perfumes` },
-      { "@type": "ListItem", position: 2, name: `${perfume.name} de ${perfume.house}`, item: `${site}${path}` },
-    ],
-  };
+  const houseHref = `/casas/${houseSlug(perfume.house)}`;
+  const crumbs = breadcrumbs(["Casas", "/casas"], [perfume.house, houseHref], [perfume.name, path]);
   // Google da por inválido un producto sin precio ni calificación: solo se declara cuando hay reseñas.
   const product = average && {
     "@type": "Product",
@@ -80,10 +75,9 @@ export default async function PerfumePage({ params }: Props) {
     ...(perfume.image && { image: perfume.image }),
     aggregateRating: { "@type": "AggregateRating", ratingValue: average.scent.toFixed(1), bestRating: 10, worstRating: 1, ratingCount: count },
   };
-  const jsonLd = { "@context": "https://schema.org", "@graph": product ? [breadcrumbs, product] : [breadcrumbs] };
   return (
     <article className="wrap perfume">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <JsonLd graph={product ? [crumbs, product] : [crumbs]} />
       <div className="perfume-top">
         <div className="perfume-strip">
           <Bottle image={perfume.image} accords={perfume.accords} size="l" name={`Frasco de ${perfume.name}`} />
@@ -103,7 +97,7 @@ export default async function PerfumePage({ params }: Props) {
           </div>}
         </div>
         <div className="perfume-main">
-          <Link href={`/casas/${houseSlug(perfume.house)}`} className="house">{perfume.house}</Link>
+          <Link href={houseHref} className="house">{perfume.house}</Link>
           <h1>
             {perfume.name}
             {perfume.nameAr && <span className="arabic" lang="ar" dir="rtl">{perfume.nameAr}</span>}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bottle } from "@/components/bottle.tsx";
+import { breadcrumbs, itemList, JsonLd } from "@/components/json-ld.tsx";
 import { dupeDirectory } from "@/server/dupes.ts";
 import { pageParam, percentParam, type SearchParams } from "../params.ts";
 
@@ -36,8 +37,15 @@ export default async function Dupes({ searchParams }: { searchParams: SearchPara
   const rows = dupeDirectory(min);
   const pages = Math.ceil(rows.length / PAGE);
   if (rows.length > 0 && page > pages) redirect(hrefOf(min, pages));
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
   return (
     <div className="wrap section">
+      <JsonLd
+        graph={[
+          breadcrumbs(["Inicio", "/"], ["Dupes árabes", "/dupes"]),
+          ...(shown.length > 0 ? [itemList(shown.map((r) => [`${r.original.name} de ${r.original.house}`, `/perfumes/${r.original.slug}`]), (page - 1) * PAGE)] : []),
+        ]}
+      />
       <h1>Dupes árabes</h1>
       <nav className="segmented" aria-label="Parecido mínimo">
         {STEPS.map((step) => (
@@ -46,7 +54,7 @@ export default async function Dupes({ searchParams }: { searchParams: SearchPara
       </nav>
       <p className="muted">{rows.length === 1 ? "1 original tiene" : `${rows.length} originales tienen`} al menos un perfume árabe con {min} % de parecido.</p>
       <ul className="directory">
-        {rows.slice((page - 1) * PAGE, page * PAGE).map(({ original, matches }) => (
+        {shown.map(({ original, matches }) => (
           <li key={original.id}>
             <Link href={`/?de=${original.slug}&min=${min}`} className="directory-original">
               <Bottle image={original.image} accords={original.accords} size="s" strip />

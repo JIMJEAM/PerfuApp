@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DupeFinder } from "@/components/dupe-finder.tsx";
+import { JsonLd, siteUrl } from "@/components/json-ld.tsx";
 import { ShortVideos } from "@/components/short-videos.tsx";
 import { getPerfume } from "@/server/catalog.ts";
 import { getDb } from "@/server/db.ts";
@@ -15,8 +16,15 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
   const requested = getPerfume(one(params.de) ?? "");
   const original = requested && !requested.isArab ? requested : getPerfume("creed-aventus")!;
   const videos = latestVideos(getDb(), 12);
+  const site = siteUrl();
   return (
     <>
+      <JsonLd
+        graph={[
+          { "@type": "Organization", "@id": `${site}/#organizacion`, name: "PerfuApp", url: site, logo: `${site}/icon.svg` },
+          { "@type": "WebSite", "@id": `${site}/#sitio`, name: "PerfuApp", url: site, inLanguage: "es-MX", publisher: { "@id": `${site}/#organizacion` } },
+        ]}
+      />
       <DupeFinder
         key={original.slug}
         initial={original}
