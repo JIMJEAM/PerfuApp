@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { El_Messiri, Hanken_Grotesk } from "next/font/google";
 import Link from "next/link";
+import { Analytics } from "@/components/analytics.tsx";
 import { BrandMark } from "@/components/brand-mark.tsx";
 import { SiteSearch } from "@/components/site-search.tsx";
 import { isModerator } from "@/server/auth.ts";
@@ -60,6 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             ¿Es tuya una foto y quieres que la quitemos? <Link href="/contacto">Escríbenos</Link>.
           </p>
         </footer>
+        <Analytics />
       </body>
     </html>
   );
