@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   title: { default: "PerfuApp: dupes árabes, notas y videos de perfumes", template: "%s | PerfuApp" },
   description:
     "Encuentra el perfume árabe que más se parece al tuyo según el porcentaje que elijas. Compara notas, mira videos cortos y lleva tu colección.",
+  // Vista previa al compartir. La imagen es opengraph-image.png; cada página pone su título y descripción.
+  openGraph: { type: "website", locale: "es_MX", siteName: "PerfuApp" },
+  twitter: { card: "summary_large_image" },
   // Comprueba en Google Search Console que el sitio es nuestro (el código es público).
   verification: { google: "MPidl1BXNl8enPu4Z00qmmkx9ANC0uXKH6yxF19HfOU" },
 };
