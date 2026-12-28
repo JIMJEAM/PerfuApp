@@ -7,6 +7,7 @@ import { percentParam, type SearchParams } from "../params.ts";
 export const metadata: Metadata = {
   title: "Dupes árabes por porcentaje de parecido",
   description: "Lista de perfumes de diseñador y nicho con sus dupes árabes de Lattafa, Armaf, Afnan y más, ordenados por porcentaje de parecido.",
+  alternates: { canonical: "/dupes" },
 };
 const STEPS = [40, 50, 60, 70, 80, 90];
 

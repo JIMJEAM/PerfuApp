@@ -29,9 +29,14 @@ const RATING: Record<RatingKey, string> = { scent: "Aroma", longevity: "Duració
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const perfume = getPerfume((await params).slug);
   if (!perfume) return {};
+  const full = `${perfume.name} de ${perfume.house}`;
+  // Solo los originales con un árabe claramente parecido se anuncian como «dupes de».
+  const top = perfume.isArab ? undefined : findDupes(perfume.id, { min: 50, limit: 1 })[0];
   return {
-    title: `${perfume.name} de ${perfume.house}: notas, dupes y videos`,
-    description: `${perfume.name} de ${perfume.house}${perfume.accords.length > 0 ? ` huele a ${accordNames(perfume.accords).toLowerCase()}` : ""}. Mira sus notas, ${perfume.isArab ? "a qué originales se parece" : "sus dupes árabes por porcentaje"} y videos cortos.`,
+    title: top ? `Dupes de ${perfume.name} (${perfume.house}): árabes parecidos` : `${full}: notas, dupes y videos`,
+    description: top
+      ? `El árabe más parecido a ${full} es ${top.perfume.name} de ${top.perfume.house}: ${top.percent} % de parecido${top.consensus === null ? " según sus notas" : ""}. Compara notas y mira videos cortos.`
+      : `${full}${perfume.accords.length > 0 ? ` huele a ${accordNames(perfume.accords).toLowerCase()}` : ""}. Mira sus notas, ${perfume.isArab ? "a qué originales se parece" : "sus dupes árabes por porcentaje"} y videos cortos.`,
     alternates: { canonical: `/perfumes/${perfume.slug}` },
   };
 }
@@ -57,17 +62,24 @@ export default async function PerfumePage({ params }: Props) {
   const seasons = inOrder.length === 4 ? "todo el año" : inWords.format(inOrder.map((s) => SEASON[s]));
   const facts = [perfume.concentration, perfume.gender && GENDER[perfume.gender], perfume.year, perfume.country].filter(Boolean).join(", ");
   const credit = noteCredit(perfume.source);
-  const jsonLd = {
-    "@context": "https://schema.org",
+  const site = process.env.SITE_URL || "http://localhost:3100";
+  const breadcrumbs = {
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Explorar perfumes", item: `${site}/perfumes` },
+      { "@type": "ListItem", position: 2, name: `${perfume.name} de ${perfume.house}`, item: `${site}${path}` },
+    ],
+  };
+  // Google da por inválido un producto sin precio ni calificación: solo se declara cuando hay reseñas.
+  const product = average && {
     "@type": "Product",
     name: perfume.name,
     brand: { "@type": "Brand", name: perfume.house },
     category: "Perfume",
     ...(perfume.image && { image: perfume.image }),
-    ...(average && {
-      aggregateRating: { "@type": "AggregateRating", ratingValue: average.scent.toFixed(1), bestRating: 10, worstRating: 1, ratingCount: count },
-    }),
+    aggregateRating: { "@type": "AggregateRating", ratingValue: average.scent.toFixed(1), bestRating: 10, worstRating: 1, ratingCount: count },
   };
+  const jsonLd = { "@context": "https://schema.org", "@graph": product ? [breadcrumbs, product] : [breadcrumbs] };
   return (
     <article className="wrap perfume">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DupeFinder } from "@/components/dupe-finder.tsx";
 import { ShortVideos } from "@/components/short-videos.tsx";
@@ -6,6 +7,8 @@ import { getDb } from "@/server/db.ts";
 import { findDupes } from "@/server/dupes.ts";
 import { latestVideos } from "@/server/videos/store.ts";
 import { one, percentParam, type SearchParams } from "./params.ts";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;

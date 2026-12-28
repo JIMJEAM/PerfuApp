@@ -6,10 +6,21 @@ import { ACCORDS } from "@/core/accords.ts";
 import { listNotes, searchPerfumes } from "@/server/catalog.ts";
 import { many, one, oneOf, pageParam, type SearchParams } from "../params.ts";
 
-export const metadata: Metadata = { title: "Explorar perfumes" };
 const PAGE = 48;
 const GENDERS = { M: "Hombre", F: "Mujer", U: "Unisex" } as const;
 const SEASONS = { primavera: "Primavera", verano: "Verano", otono: "Otoño", invierno: "Invierno" } as const;
+
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  const params = await searchParams;
+  const page = pageParam(params.pagina);
+  // Cada página de la lista completa es canónica de sí misma; las búsquedas y filtros apuntan a la lista.
+  const filtered = Object.keys(params).some((key) => key !== "pagina");
+  return {
+    title: "Explorar perfumes",
+    description: "Catálogo de perfumes árabes, de diseñador y de nicho. Filtra por nota, acorde, temporada o casa.",
+    alternates: { canonical: !filtered && page > 1 ? `/perfumes?pagina=${page}` : "/perfumes" },
+  };
+}
 
 export default async function Explore({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
