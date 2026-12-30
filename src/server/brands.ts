@@ -28,7 +28,7 @@ export interface BrandPerfume {
   base: string;
   /** La página de la marca, que la ficha cita. */
   source: string;
-  /** Fotos de la marca; la primera es la que se ve en la app. */
+  /** Fotos de la marca; la primera es la que se ve en la app, salvo que `photos.json` traiga otra. */
   images: string[];
 }
 

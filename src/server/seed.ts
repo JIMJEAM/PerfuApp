@@ -86,12 +86,17 @@ export function seedDatabase(db: DatabaseSync): { perfumes: number; dupes: numbe
     };
 
     const photos: Photos = loadPhotos();
-    // En los árabes, la foto de la propia marca antes que la de una tienda.
-    for (const p of brands) photos[perfumeSlug(p.house, p.name)] = { page: p.source, images: p.images };
+    // Las de `photos.json` van primero; las del catálogo de la marca, después, cada una con su página.
+    const sets = [...Object.entries(photos), ...brands.map((p) => [perfumeSlug(p.house, p.name), { page: p.source, images: p.images }] as const)];
     db.exec("DELETE FROM perfume_photos;");
     const addPhoto = db.prepare("INSERT INTO perfume_photos (perfume_id, position, url, page) VALUES (?, ?, ?, ?)");
-    for (const [slug, { page, images }] of Object.entries(photos)) {
-      images.forEach((url, position) => addPhoto.run(idOf(slug), position, url, page));
+    const placed = new Map<string, number>();
+    for (const [slug, { page, images }] of sets) {
+      for (const url of images) {
+        const position = placed.get(slug) ?? 0;
+        addPhoto.run(idOf(slug), position, url, page);
+        placed.set(slug, position + 1);
+      }
     }
 
     // Las listas del archivo mandan: la cita o el video que ya no está en ellas se quita.
